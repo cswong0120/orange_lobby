@@ -10,10 +10,11 @@ type Piece = { x: number; y: number; vx: number; vy: number; size: number; color
 
 /**
  * Confetti or fireworks over the game (D816), on a canvas filling its parent: confetti for a new
- * best, fireworks for beating the last boss. In the slime colours. A few seconds, then it stops;
+ * best, fireworks for beating the last boss, and a short cheer (a light scatter of confetti,
+ * D923) for any other counted run. In the slime colours. A few seconds, then it stops;
  * nothing at all with reduced motion.
  */
-export function Celebrate({ kind }: { kind: "confetti" | "fireworks" }) {
+export function Celebrate({ kind }: { kind: "confetti" | "fireworks" | "cheer" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export function Celebrate({ kind }: { kind: "confetti" | "fireworks" }) {
     };
 
     if (kind === "confetti") confetti(140);
+    else if (kind === "cheer") confetti(45);
     let next = 0;
     let t = 0;
     let last = performance.now();

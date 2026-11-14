@@ -3,11 +3,12 @@
 // trig, floats and Math.random are fine here (only the engine must be deterministic).
 import {
   AnimationMixer, CircleGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh,
-  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Vector3, type AnimationAction,
+  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3, type AnimationAction,
   type BufferGeometry, type Camera, type Material, type SkinnedMesh,
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { speedOf, type Game, type GameEvent, type Slime } from "../../game/engine";
+import { DUST, SPARK } from "../../game/palette";
 import { BLASTER_TRIM, CROWN_GOLD, HORN, PUPIL, SHADOW, SLIMES, SLIME_SHADE, STAR, TEETH, TONGUE, WARN, slimeColour } from "../../game/palette";
 import type { Quality } from "../../game/quality";
 import { STICK_MS, TICK_MS } from "../../game/rules";
@@ -57,6 +58,8 @@ const BOSS_SIZE = 2.6;
 const SHOT_S = 0.13;
 const MAX_DROPS = 260;
 const MAX_PUDDLES = 14;
+/** Shockwave rings and pop flashes alive at once (D921); the oldest goes first. */
+const MAX_PUFFS = 18;
 const PUDDLE_S = 2.6;
 const GRAVITY = 14;
 /** The boss falls in from the sky over this long, then lands with a thump. */
@@ -106,7 +109,7 @@ function visualDist(d: number, size: number, boss: boolean): number {
 type Kit = {
   quality: Quality;
   model: SlimeModel;
-  geo: Record<"shadow" | "band" | "spike" | "drop" | "puddle" | "shot", BufferGeometry>;
+  geo: Record<"shadow" | "band" | "spike" | "drop" | "puddle" | "shot" | "ring" | "ball", BufferGeometry>;
   /** The darker underside, one per colour in SLIMES. */
   shade: Map<number, MeshStandardMaterial>;
   /** The model's other parts, by its material names. */
@@ -125,7 +128,11 @@ function makeKit(quality: Quality, model: SlimeModel): Kit {
   puddle.rotateX(-Math.PI / 2);
   const shadow = new CircleGeometry(0.65, 20);
   shadow.rotateX(-Math.PI / 2);
+  const ring = new RingGeometry(0.8, 1, 28);
+  ring.rotateX(-Math.PI / 2);
   const geo: Kit["geo"] = {
+    ring,
+    ball: new IcosahedronGeometry(1, 1),
     shadow,
     band: new CylinderGeometry(0.3, 0.27, 0.16, 5, 1, true),
     spike: new IcosahedronGeometry(0.07, 0),
@@ -204,6 +211,8 @@ type View = {
   hop: number;
   /** A letter or word landing: 1, then dying away. */
   jiggle: number;
+  /** A hit's white flash and flinch (D921): 1, then dying away fast. */
+  flash: number;
   /**
    * While stuck: how far into the bite clip (s), and the wobble's and the warning pulse's phases
    * (rad). Each advances by this frame's dt × its rate, never `t × rate`: a rate that rises
@@ -283,7 +292,7 @@ function makeView(k: Kit, s: Slime): View {
     period: boss ? 1.5 : star ? 0.45 : 0.62 + hash01(s.id, 2) * 0.22,
     phase: hash01(s.id, 3),
     hop: boss ? WALK_LIFT : JUMP_LIFT,
-    jiggle: 0, biteS: 0, wobble: 0, warnPh: 0, slime: s, poppedAt: null, scale: 1,
+    jiggle: 0, flash: 0, biteS: 0, wobble: 0, warnPh: 0, slime: s, poppedAt: null, scale: 1,
   };
 }
 
@@ -308,7 +317,12 @@ const liftOf = (v: View) => (v.bodyBone ? Math.max(0, v.bodyBone.position.z) * M
 
 type Drop = { alive: boolean; p: Vector3; v: Vector3; r: number; born: number; life: number; landed: boolean };
 type Puddle = { mesh: Mesh; mat: MeshStandardMaterial; born: number; size: number };
-type Shot = { mesh: Mesh; from: Vector3; to: Vector3; born: number };
+type Shot = { mesh: Mesh; from: Vector3; to: Vector3; born: number; small: boolean };
+/**
+ * A shockwave ring flat on the grass, or a flash ball in the air (D921): grows from nothing to
+ * `to` (m) over `life` (s), fading as it goes.
+ */
+type Puff = { mesh: Mesh; mat: MeshBasicMaterial; born: number; life: number; to: number; ring: boolean };
 type Later = { at: number; run: () => void };
 
 export type SlimeState = {
@@ -320,6 +334,7 @@ export type SlimeState = {
   nextDrop: number;
   puddles: Puddle[];
   shots: Shot[];
+  puffs: Puff[];
   later: Later[];
 };
 
@@ -362,6 +377,26 @@ function puddle(st: SlimeState, x: number, z: number, color: number, size: numbe
   st.puddles.push({ mesh: m, mat, born: t, size: 0.9 * size });
 }
 
+function dropPuff(st: SlimeState, i: number) {
+  const p = st.puffs[i];
+  st.group.remove(p.mesh);
+  p.mat.dispose();
+  st.puffs.splice(i, 1);
+}
+
+/** A ring spreading over the grass round (x, z), or a flash ball at `at`. Lite draws the rings only. */
+function puff(st: SlimeState, ring: boolean, at: Vector3, color: number, to: number, life: number, t: number) {
+  if (!ring && st.kit.quality !== "full") return;
+  while (st.puffs.length >= MAX_PUFFS) dropPuff(st, 0);
+  const mat = new MeshBasicMaterial({ color, transparent: true, opacity: ring ? 0.75 : 0.85, depthWrite: false, fog: false });
+  const m = new Mesh(ring ? st.kit.geo.ring : st.kit.geo.ball, mat);
+  m.position.set(at.x, ring ? 0.05 + st.puffs.length * 0.002 : at.y, at.z);
+  m.scale.setScalar(0.01);
+  m.renderOrder = 2;
+  st.group.add(m);
+  st.puffs.push({ mesh: m, mat, born: t, life, to, ring });
+}
+
 function dropPuddle(st: SlimeState, i: number) {
   const p = st.puddles[i];
   st.group.remove(p.mesh);
@@ -372,11 +407,17 @@ function dropPuddle(st: SlimeState, i: number) {
 /** The middle of a slime's body, in world space. */
 const centreOf = (v: View, out: Vector3) => out.set(v.root.position.x, v.root.position.y + BODY_Y * v.scale, v.root.position.z);
 
-function shoot(st: SlimeState, from: Vector3, v: View, t: number) {
+/** A shot from the muzzle to the slime, drawn as a streak along its way; `small` for a letter's pellet. */
+function shoot(st: SlimeState, from: Vector3, v: View, t: number, small = false) {
   const m = new Mesh(st.kit.geo.shot, st.kit.shot);
+  const to = centreOf(v, new Vector3());
   m.position.copy(from);
+  m.lookAt(to);
+  // Thin and long: it leaves from right beside the eye, where anything fat would fill the view.
+  const w = small ? 0.28 : 0.5;
+  m.scale.set(w, w, small ? 5 : 9);
   st.group.add(m);
-  st.shots.push({ mesh: m, from: from.clone(), to: centreOf(v, new Vector3()), born: t });
+  st.shots.push({ mesh: m, from: from.clone(), to, born: t, small });
 }
 
 function removeView(st: SlimeState, v: View) {
@@ -390,7 +431,12 @@ function removeView(st: SlimeState, v: View) {
 
 function burst(st: SlimeState, v: View, t: number) {
   const c = centreOf(v, new Vector3());
-  spray(st, c, v.color, v.boss || v.star ? 44 : 18, v.size, t);
+  const big = v.boss || v.star;
+  spray(st, c, v.color, big ? 44 : 18, v.size, t);
+  // The pop itself (D921): a white flash, bright sparks and a ring racing out over the grass.
+  spray(st, c, SPARK, big ? 18 : 7, 0.3, t);
+  puff(st, false, c, SPARK, (big ? 1.5 : 0.95) * v.size, 0.16, t);
+  puff(st, true, c, v.color, (v.boss ? 2.4 : 2) * v.size, big ? 0.6 : 0.42, t);
   puddle(st, c.x, c.z, v.color, v.boss ? v.size * 1.1 : v.size, t);
   removeView(st, v);
 }
@@ -399,14 +445,38 @@ function onEvent(st: SlimeState, e: GameEvent, f: SceneFrame) {
   const v = e.id === undefined ? undefined : st.views.get(e.id);
   if (!v) return;
   switch (e.type) {
+    case "spawn":
+      // Out of the grass with a little ring (the boss has its own landing). Placed a frame on,
+      // once the slime has been put where it stands.
+      if (!v.boss) st.later.push({ at: f.t, run: () => {
+        if (st.views.has(v.id)) puff(st, true, v.root.position, v.color, 1.1 * v.size, 0.4, f.t);
+      } });
+      return;
+    case "boss":
+      // The landing (D921): dust thrown up and a wide ring over the field.
+      st.later.push({ at: f.t + BOSS_DROP_S, run: () => {
+        if (!st.views.has(v.id)) return;
+        const at = new Vector3(v.root.position.x, 0.3, v.root.position.z);
+        spray(st, at, DUST, 30, 1.5, f.t + BOSS_DROP_S);
+        puff(st, true, at, DUST, 3 * v.size, 0.8, f.t + BOSS_DROP_S);
+      } });
+      return;
     case "letter":
+      // Every right letter is a pellet that lands (D921): the slime flashes and flinches.
       v.jiggle = Math.max(v.jiggle, 0.7);
+      shoot(st, f.tip, v, f.t, true);
+      st.later.push({ at: f.t + SHOT_S, run: () => {
+        if (!st.views.has(v.id) || v.poppedAt !== null) return;
+        v.flash = 1;
+        spray(st, centreOf(v, new Vector3()), SPARK, 3, 0.22, f.t + SHOT_S, f.tip);
+      } });
       return;
     case "word": {
       // A chunk off the boss: a shot, then a splash of its goo.
       shoot(st, f.tip, v, f.t);
       st.later.push({ at: f.t + SHOT_S, run: () => {
         if (!st.views.has(v.id)) return;
+        v.flash = 1;
         v.jiggle = 1.6;
         spray(st, centreOf(v, new Vector3()).add(tmp.set(0, 0.25 * v.scale, 0)), v.color, 12, 1.4, f.t + SHOT_S);
       } });
@@ -429,6 +499,7 @@ function onEvent(st: SlimeState, e: GameEvent, f: SceneFrame) {
       // Goo at the screen.
       const at = centreOf(v, new Vector3());
       spray(st, at, v.color, v.boss ? 40 : 26, Math.min(v.size, 1.6), f.t, f.camera.getWorldPosition(new Vector3()));
+      puff(st, true, at, WARN, 2.4 * v.size, 0.5, f.t);
       puddle(st, at.x, at.z, v.color, v.size * 1.2, f.t);
       removeView(st, v);
       return;
@@ -486,19 +557,21 @@ function animate(v: View, s: Slime, f: SceneFrame, locked: boolean): Head {
     y = (0.25 * k) / v.scale;
   }
   v.jiggle *= Math.exp(-dt * 6);
+  v.flash *= Math.exp(-dt * 13);
   sq *= 1 + v.jiggle * Math.sin(t * 38) * 0.14;
   if (stuck) sq = Math.max(MIN_SQUASH, sq); // `stuckEndDist` counts on it
   const side = 1 / Math.sqrt(sq);
   v.body.position.y = y;
   v.body.scale.set(side, sq, side);
   v.body.rotation.z = locked && !stuck ? Math.sin(t * 31) * 0.035 : 0; // a biting slime only chomps
+  v.body.rotation.x = -v.flash * 0.2; // knocked back by a hit
   v.shadow.scale.setScalar(Math.max(0.25, 1 - (y + liftOf(v)) * 0.5));
 
   // A stuck slime pulses warmer and faster as its 3 s run out.
   const warn = stuck ? (0.5 + 0.5 * Math.sin(v.warnPh)) * k : 0;
-  v.skin.emissive.setHex(v.color).lerp(tmpColor.setHex(WARN), warn);
-  // The star glows, pulsing.
-  v.skin.emissiveIntensity = v.star ? 0.16 + 0.1 * Math.sin(t * 9) : 0.08 + warn * 0.55;
+  v.skin.emissive.setHex(v.color).lerp(tmpColor.setHex(WARN), warn).lerp(tmpColor.setHex(SPARK), v.flash * 0.85);
+  // The star glows, pulsing; a hit flashes white.
+  v.skin.emissiveIntensity = (v.star ? 0.16 + 0.1 * Math.sin(t * 9) : 0.08 + warn * 0.55) + v.flash * 0.75;
 
   // The label hangs steady above the top of the hop, so the word doesn't bounce.
   const lift = stuck ? 0.25 * k : 0;
@@ -531,7 +604,9 @@ export function step(st: SlimeState, f: SceneFrame, events: readonly GameEvent[]
       continue;
     }
     if (!live.has(v.id) || !v.slime) {
-      removeView(st, v);
+      // The title screen's slimes (demoGame, ids below zero) pop as the run takes over.
+      if (v.id < 0) burst(st, v, t);
+      else removeView(st, v);
       continue;
     }
     st.heads.set(v.id, animate(v, v.slime, f, game.lock === v.id));
@@ -556,8 +631,20 @@ export function step(st: SlimeState, f: SceneFrame, events: readonly GameEvent[]
       st.shots.splice(i, 1);
       continue;
     }
-    s.mesh.position.lerpVectors(s.from, s.to, k);
-    s.mesh.position.y += Math.sin(k * Math.PI) * 0.12;
+    s.mesh.position.lerpVectors(s.from, s.to, 0.15 + 0.85 * k); // drawn from a little way out of the muzzle
+    s.mesh.position.y += Math.sin(k * Math.PI) * (s.small ? 0.05 : 0.12);
+  }
+  for (let i = st.puffs.length - 1; i >= 0; i--) {
+    const p = st.puffs[i];
+    const k = (t - p.born) / p.life;
+    if (k >= 1) {
+      dropPuff(st, i);
+      continue;
+    }
+    const s = Math.max(0.01, p.to * (1 - (1 - k) ** 3)); // out fast, then easing
+    if (p.ring) p.mesh.scale.set(s, 1, s);
+    else p.mesh.scale.setScalar(s);
+    p.mat.opacity = (p.ring ? 0.75 : 0.85) * (1 - k) ** (p.ring ? 1.5 : 1);
   }
   const drops = st.kit.drops;
   let moved = false;
@@ -603,7 +690,7 @@ export function step(st: SlimeState, f: SceneFrame, events: readonly GameEvent[]
 export function createSlimeState(group: Group, quality: Quality, model: SlimeModel): SlimeState {
   const kit = makeKit(quality, model);
   group.add(kit.drops);
-  return { kit, group, views: new Map(), heads: new Map(), drops: [], nextDrop: 0, puddles: [], shots: [], later: [] };
+  return { kit, group, views: new Map(), heads: new Map(), drops: [], nextDrop: 0, puddles: [], shots: [], puffs: [], later: [] };
 }
 
 /** Takes every slime and effect out of the group and frees the GPU resources. */
@@ -616,9 +703,27 @@ function clear(st: SlimeState) {
   for (const v of [...st.views.values()]) removeView(st, v);
   for (const s of st.shots) st.group.remove(s.mesh);
   while (st.puddles.length) dropPuddle(st, 0);
+  while (st.puffs.length) dropPuff(st, 0);
   st.group.remove(st.kit.drops);
   st.shots = [];
   st.later = [];
   st.drops = [];
   st.heads.clear();
+}
+
+// ---------------------------------------------------------------------------------------------
+// The title screen's slimes (D922).
+
+/**
+ * A stand-in Game for the title screen: five slimes hopping on the spot in the meadow, so the
+ * game looks alive before it starts. Never advanced by the engine and never typed at; the scene
+ * draws it while there is no run (its `nowMs` is set to the render clock, so nothing drifts), and
+ * pops its slimes when the real game arrives. Ids are below zero, which no real slime has.
+ */
+export function demoGame(): Game {
+  const spots: [lane: number, distMm: number][] = [[-23, 5600], [-10, 8200], [3, 10500], [14, 7000], [25, 5000]];
+  const slimes: Slime[] = spots.map(([lane, distMm], i) => ({
+    id: -(i + 1), kind: "small", words: [""], wordIndex: 0, typed: 0, distMm, lane, stuckLeftMs: null, spawnedMs: 0, look: i % 4,
+  }));
+  return { slimes, nowMs: 0, lock: null, events: [], combo: 0 } as unknown as Game;
 }

@@ -6,17 +6,20 @@ import type { Quality } from "../../game/quality";
 
 /**
  * The player's blaster (D793): a chunky toy slime gun in the lower right of the view, faceted
- * like the world. It follows the camera, kicks back on a pop (a little on each letter), shudders
- * on a wrong letter, and its tank glows the colour of the slime being typed.
+ * like the world. It follows the camera, kicks back on a pop (a little on each letter, with a
+ * small flash), shudders on a wrong letter, and its tank glows the colour of the slime being
+ * typed, hotter and throbbing as the combo climbs (`heat`, D921).
  */
 
 export type BlasterApi = {
   /** Follow the camera and animate. `color`: the locked slime's colour (slimeColour), or null. */
-  update(f: { t: number; dt: number; camera: PerspectiveCamera; quality: Quality; color: number | null }): void;
+  update(f: { t: number; dt: number; camera: PerspectiveCamera; quality: Quality; color: number | null; heat?: number }): void;
   /** A shot: full recoil and a muzzle flash (`strength` 0..1). */
   fire(strength: number): void;
   /** A letter landing: a small kick. */
   kick(amount: number): void;
+  /** A letter's pellet leaving: a small muzzle flash. */
+  spark(): void;
   /** A wrong letter: a short sideways shudder. */
   jolt(): void;
   /** The muzzle in world space. */
@@ -39,7 +42,7 @@ export function Blaster({ ref }: { ref?: Ref<BlasterApi> }) {
   const motion = useRef({ recoil: 0, jolt: 0, flash: 0 });
 
   useImperativeHandle(ref, () => ({
-    update({ t, dt, camera, quality, color }) {
+    update({ t, dt, camera, quality, color, heat = 0 }) {
       const r = rig.current;
       const g = gun.current;
       if (!r || !g) return;
@@ -69,7 +72,7 @@ export function Blaster({ ref }: { ref?: Ref<BlasterApi> }) {
       const f = flash.current;
       if (f) {
         f.visible = m.flash > 0;
-        f.scale.setScalar(0.4 + m.flash * 1.2);
+        f.scale.setScalar(0.4 + m.flash * (1.2 + heat * 0.9));
       }
       const mat = goo.current;
       if (mat) {
@@ -77,6 +80,7 @@ export function Blaster({ ref }: { ref?: Ref<BlasterApi> }) {
         else want.setHex(color);
         mat.color.lerp(want, 1 - Math.exp(-dt * 10));
         mat.emissive.copy(mat.color);
+        mat.emissiveIntensity = 0.35 + heat * (0.9 + 0.35 * Math.sin(t * 14)) + m.flash * 0.5;
       }
     },
     fire(strength) {
@@ -87,6 +91,10 @@ export function Blaster({ ref }: { ref?: Ref<BlasterApi> }) {
     kick(amount) {
       const m = motion.current;
       m.recoil = Math.max(m.recoil, amount);
+    },
+    spark() {
+      const m = motion.current;
+      m.flash = Math.max(m.flash, 0.45);
     },
     jolt() {
       motion.current.jolt = 1;

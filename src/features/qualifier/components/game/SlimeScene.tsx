@@ -5,9 +5,10 @@ import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import type { Game, GameEvent } from "../../game/engine";
 import { SKY, css, slimeColour } from "../../game/palette";
 import { slowTracker, type Quality } from "../../game/quality";
+import { COMBO_MAX_MULT, multiplier } from "../../game/rules";
 import { Blaster, type BlasterApi } from "./Blaster";
 import { drainEvents, safely } from "./sceneEvents";
-import { BOSS_DROP_S } from "./slimeFx";
+import { BOSS_DROP_S, demoGame } from "./slimeFx";
 import { Slimes, type SlimesApi } from "./Slimes";
 import { WordLabels, type LabelsApi } from "./WordLabels";
 export { loadSlimeModel } from "./slimeModel";
@@ -41,7 +42,17 @@ export type SlimeSceneProps = {
   onFail?: () => void;
   /** The word bubbles show. Default true; off behind the results (D816). */
   words?: boolean;
+  /**
+   * The title screen (D922): while there is no game yet, a few slimes hop in the meadow and the
+   * scene draws every frame. They pop when the run's game arrives.
+   */
+  demo?: boolean;
 };
+
+/** The title screen's slimes: one stand-in game for the page (the scene only reads it). */
+const DEMO = demoGame();
+/** How far a pop pulls the lens in, degrees of field of view (D921). */
+const PUNCH_DEG = 2.2;
 
 /** Eye height, m. */
 const EYE_Y = 1.6;
@@ -70,7 +81,7 @@ function Rig(props: SlimeSceneProps & { labels: RefObject<LabelsApi | null> }) {
   const blaster = useRef<BlasterApi>(null);
   const latest = useRef(props);
   useEffect(() => { latest.current = props; });
-  const view = useRef({ yaw: 0, shake: 0, thumpAt: null as number | null, slowSaid: false, failed: false });
+  const view = useRef({ yaw: 0, shake: 0, punch: 0, thumpAt: null as number | null, slowSaid: false, failed: false });
   const tracker = useRef(slowTracker());
   const tip = useRef(new Vector3());
 
@@ -106,11 +117,14 @@ function Rig(props: SlimeSceneProps & { labels: RefObject<LabelsApi | null> }) {
     const dt = Math.min(delta, 0.1);
     const t = state.clock.elapsedTime;
     const full = p.quality === "full";
-    const g = p.game.current;
+    // The run's game; before the first one, the title screen's hopping slimes.
+    const g = p.game.current ?? (p.demo ? DEMO : null);
+    const demo = g === DEMO;
 
-    // Lens for this shape of view.
+    // Lens for this shape of view; a pop pulls it in for a moment (D921; not in lite).
+    v.punch *= Math.exp(-dt * 9);
     const aspect = state.size.width / Math.max(1, state.size.height);
-    const fov = fovFor(aspect);
+    const fov = fovFor(aspect) - (full ? v.punch * PUNCH_DEG : 0);
     if (Math.abs(camera.fov - fov) > 0.01 || Math.abs(camera.aspect - aspect) > 0.001) {
       camera.fov = fov;
       camera.aspect = aspect;
@@ -121,9 +135,16 @@ function Rig(props: SlimeSceneProps & { labels: RefObject<LabelsApi | null> }) {
     for (const e of events) {
       // A word's points rise off its bubble (before the bubbles update drops a popped one).
       if ((e.type === "pop" || e.type === "word") && e.id !== undefined && e.points) p.labels.current?.float(e.id, `+${e.points}`);
-      if (e.type === "pop") blaster.current?.fire(1);
-      else if (e.type === "word") blaster.current?.fire(0.8);
-      else if (e.type === "letter") blaster.current?.kick(0.22);
+      if (e.type === "pop") {
+        blaster.current?.fire(1);
+        v.punch = 1;
+      } else if (e.type === "word") {
+        blaster.current?.fire(0.8);
+        v.punch = Math.max(v.punch, 0.6);
+      } else if (e.type === "letter") {
+        blaster.current?.kick(0.22);
+        blaster.current?.spark();
+      }
       else if (e.type === "wrong") blaster.current?.jolt();
       else if (e.type === "explode") {
         if (full) v.shake = Math.max(v.shake, 0.45);
@@ -134,7 +155,9 @@ function Rig(props: SlimeSceneProps & { labels: RefObject<LabelsApi | null> }) {
       v.thumpAt = null;
     }
 
-    const runMs = p.clock();
+    // The title's slimes live on the render clock: they only hop on the spot.
+    const runMs = demo ? t * 1000 : p.clock();
+    if (demo) DEMO.nowMs = runMs;
     if (blaster.current) blaster.current.tip(tip.current);
     if (g) slimes.current?.update({ t, dt, runMs, game: g, quality: p.quality, camera, tip: tip.current }, events);
 
@@ -156,9 +179,11 @@ function Rig(props: SlimeSceneProps & { labels: RefObject<LabelsApi | null> }) {
     );
     camera.updateMatrixWorld();
 
-    blaster.current?.update({ t, dt, camera, quality: p.quality, color: locked ? slimeColour(locked.look, locked.id) : null });
+    // The combo heats the blaster: 0 at ×1, 1 on fire (D921).
+    const heat = g && !demo ? (multiplier(g.combo) - 1) / (COMBO_MAX_MULT - 1) : 0;
+    blaster.current?.update({ t, dt, camera, quality: p.quality, color: locked ? slimeColour(locked.look, locked.id) : null, heat });
     p.labels.current?.update({
-      slimes: g ? g.slimes : [], heads: slimes.current?.heads() ?? new Map(), camera,
+      slimes: g && !demo ? g.slimes : [], heads: slimes.current?.heads() ?? new Map(), camera,
       w: state.size.width, h: state.size.height, lock: g ? g.lock : null, dt,
     });
 
@@ -214,11 +239,13 @@ export default function SlimeScene(props: SlimeSceneProps) {
   const labels = useRef<LabelsApi>(null);
   const live = props.live !== false;
   const full = props.quality === "full";
+  // The title's slimes need every frame too; the frame watch stays the run's (`live`).
+  const always = live || props.demo === true;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: css(SKY) }}>
       <Guard onError={props.onFail}>
         <Canvas
-          frameloop={live ? "always" : "demand"}
+          frameloop={always ? "always" : "demand"}
           dpr={full ? [1, 1.75] : 1}
           shadows="percentage"
           camera={{ fov: BASE_FOV, near: 0.05, far: 220, position: [0, EYE_Y, 0], rotation: [PITCH, 0, 0] }}

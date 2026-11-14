@@ -60,6 +60,13 @@ export const STAR = 0xffc21f;
 export const WARN = 0xff6b5e;
 export const SHADOW = 0x000000;
 
+/** A hit's flash and the bright sparks of a pop (D921). */
+export const SPARK = 0xfffbea;
+/** The dust a landing boss throws up, and its ring. */
+export const DUST = 0xf1ead2;
+/** Pollen drifting over the meadow. */
+export const MOTE = 0xfff6c9;
+
 /** The toy blaster: body, trim (nozzle, rings, tank glass), the hand holding it. */
 export const BLASTER = 0x8a9bd8;
 export const BLASTER_TRIM = 0xf5cf7a;
@@ -84,6 +91,13 @@ export const HEALTH_TRACK = 0xe6e9ee;
 /** On fire (the top multiplier, D816): the flame chip, the glow round the screen and the typing bar. */
 export const FIRE = 0xffa53d;
 export const FIRE_HOT = 0xff5e3a;
+
+/** The results' badge for first, second and third place (D923): gold, silver, bronze. */
+export const MEDALS = [
+  { light: 0xffe38a, base: 0xf2c14e, edge: 0xc9972b },
+  { light: 0xf2f5f8, base: 0xcbd3dc, edge: 0x9aa5b1 },
+  { light: 0xf3c9a0, base: 0xdb9a62, edge: 0xb07440 },
+] as const;
 
 /** A palette colour as CSS, for the DOM labels: `css(0x3b4a5a)` → `#3b4a5a`, with `alpha` → `rgba(...)`. */
 export function css(hex: number, alpha?: number): string {

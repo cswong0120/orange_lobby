@@ -55,6 +55,8 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function GameHud({ hud, muted, onMute }: { hud: HudState; muted: boolean; onMute(): void }) {
   const mult = multiplier(hud.combo);
   const fire = mult >= COMBO_MAX_MULT;
+  /** 0 at ×1, 1 on fire: the screen's edges warm up with the combo before they burn (D921). */
+  const heat = (mult - 1) / (COMBO_MAX_MULT - 1);
   // The chip without its ink, for the clock, which turns red at the end.
   const chipBox = "rounded-3xl bg-background/85 px-4 py-2.5 shadow-md backdrop-blur-sm";
   const chip = `${chipBox} text-foreground`;
@@ -115,7 +117,12 @@ export function GameHud({ hud, muted, onMute }: { hud: HudState; muted: boolean;
   const flame = `linear-gradient(135deg, ${css(FIRE)}, ${css(FIRE_HOT)})`;
   return (
     <>
-      {/* On fire: the screen's edges glow. */}
+      {/* The combo warms the screen's edges ... */}
+      {!fire && heat > 0 && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{ opacity: 0.35 + heat * 0.65, boxShadow: `inset 0 0 ${24 + heat * 30}px ${4 + heat * 6}px ${css(FIRE, 0.4)}` }} />
+      )}
+      {/* ... and on fire they glow. */}
       {fire && (
         <div aria-hidden className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
           style={{ boxShadow: `inset 0 0 60px 12px ${css(FIRE, 0.55)}, inset 0 0 18px 4px ${css(FIRE_HOT, 0.45)}` }} />

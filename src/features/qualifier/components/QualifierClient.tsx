@@ -13,7 +13,7 @@ import { qualifierFont } from "../font";
 import { clearPending, expired, loadPending, mayDiscard, savePending, settle } from "../game/pending";
 import { primeSound } from "../game/sound";
 import type { SubmitBody, SubmitReason } from "../game/timeline";
-import { SlimeGame, type StartAnswer, type SubmitAnswer } from "./game/SlimeGame";
+import { SlimeGame, type Lobby, type StartAnswer, type SubmitAnswer } from "./game/SlimeGame";
 import { ResultCard } from "./ResultCard";
 import { Board } from "./Board";
 
@@ -334,6 +334,14 @@ export function QualifierClient({ token, initial }: { token: string; initial: Qu
   }, [canPlay, kinds, play]);
 
   const line = placeLine({ best: view.me.best, rank: view.me.rank, total: view.me.total, phase });
+  // For the game's title badges and its results (D922, D923). The attempt number is today's next
+  // one while the title shows; `left` is what remains once the run has started.
+  const cap = capped ? view.limits.official : null;
+  const lobby: Lobby = {
+    best: view.me.best, rank: view.me.rank, total: view.me.total,
+    attempt: cap !== null && left.official !== null ? `Attempt ${Math.min(cap, cap - left.official + 1)} of ${cap} today` : null,
+    left: capped ? left.official : null,
+  };
   const showCockpit = open || stage.kind !== "ready";
   const actions = (again: boolean) => (
     <PlayActions kinds={kinds} canPlay={canPlay} left={left} again={again} onPlay={play}
@@ -381,7 +389,7 @@ export function QualifierClient({ token, initial }: { token: string; initial: Qu
       {phase !== "unset" && phase !== "before" && <Board view={view} phase={phase} now={now} />}
 
       {stage.kind === "playing" && (
-        <SlimeGame key={stage.key} ref={overlay} token={token} kind={runKind} solo={!kinds} start={start} submit={submit} onDone={onDone} onScored={onScored} onExit={onExit} />
+        <SlimeGame key={stage.key} ref={overlay} token={token} kind={runKind} solo={!kinds} lobby={lobby} start={start} submit={submit} onDone={onDone} onScored={onScored} onExit={onExit} />
       )}
     </div>
   );

@@ -32,6 +32,8 @@ export type StartAnswer = { runId: string; startsAt: string; serverNow: number; 
 /** `view` is the qualifier page's refreshed view, with this run on the board. */
 export type SubmitAnswer = { ok: true; score: number; prevBest: number | null; view: QualifierView; kind?: RunKind } | { ok: false; reason: SubmitReason };
 
+export type Lobby = { best: number | null; rank: number | null; total: number; attempt: string | null; left: number | null };
+
 export type SlimeGameProps = {
   /** The attendee's token: the key the unsent run is kept under on this device. */
   token: string;
@@ -43,6 +45,12 @@ export type SlimeGameProps = {
   kind?: RunKind | null;
   /** The event has no practice runs (D913): a counted attempt is just "an attempt", not "official". */
   solo?: boolean;
+  /**
+   * What the page knows about the player (D922, D923), for the title's badges and the results:
+   * their best and place, which attempt of the day this is ("Attempt 2 of 3 today") and how many
+   * are left, where the event limits them.
+   */
+  lobby?: Lobby;
   /** Starts a run on the server. May reject; a rejection reads as a failed start. */
   start: () => Promise<StartAnswer>;
   /** Sends the finished run. Rejects on a network failure (or a server error): the run is kept and sent again. */
@@ -73,7 +81,7 @@ type Stage =
   /** `cleared`: the last boss was popped, with `bonus` points for the time left (D812). */
   | { kind: "sending"; offline: boolean; tries: number; cleared: boolean; bonus: number }
   /** A counted run's results (D816): Play again starts the next from here. */
-  | { kind: "done"; answer: Extract<SubmitAnswer, { ok: true }>; local: RunResult; stats: RunStats; newBest: boolean; line: string };
+  | { kind: "done"; answer: Extract<SubmitAnswer, { ok: true }>; local: RunResult; stats: RunStats; newBest: boolean; line: string; moved: number };
 
 /** The game's name, on its title screen. */
 export const GAME_TITLE = `${GAME_NAME}!`;
@@ -214,7 +222,7 @@ const viewportSnapshot = () => {
  *
  * No pause: a hidden tab stops the frames, and the engine catches up on the next one.
  */
-export function SlimeGame({ token, kind = null, solo = false, start, submit, onDone, onScored, onExit, ref }: SlimeGameProps) {
+export function SlimeGame({ token, kind = null, solo = false, lobby, start, submit, onDone, onScored, onExit, ref }: SlimeGameProps) {
   const [stage, setStage] = useState<Stage>(() => (hasWebGL() ? { kind: "loading" } : { kind: "nogl" }));
   const [hud, setHud] = useState<HudState>(EMPTY_HUD);
   const [count, setCount] = useState(3);
@@ -254,8 +262,10 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
   const misses = useRef(0);
   const hit = useRef<Hit>({ points: 0, n: 0 });
   const doneAt = useRef(0);
-  const latest = useRef({ token, kind, start, submit, onDone, onScored });
-  useEffect(() => { latest.current = { token, kind, start, submit, onDone, onScored }; }, [token, kind, start, submit, onDone, onScored]);
+  const latest = useRef({ token, kind, lobby, start, submit, onDone, onScored });
+  useEffect(() => { latest.current = { token, kind, lobby, start, submit, onDone, onScored }; }, [token, kind, lobby, start, submit, onDone, onScored]);
+  /** The player's place when the run started, for "Up 4 places" on its results (D923). */
+  const rankBefore = useRef<number | null>(null);
 
   useEffect(() => {
     alive.current = true;
@@ -365,6 +375,7 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
 
   // ---- The server's run, then the countdown. ----
   const startRun = useCallback(async () => {
+    rankBefore.current = latest.current.lobby?.rank ?? null;
     const sent = Date.now();
     let answer: StartAnswer;
     try {
@@ -480,6 +491,7 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
           // A practice run never moves the best or the place (D907).
           newBest: latest.current.kind !== "practice" && isNewBest(answer.score, answer.prevBest),
           line: latest.current.kind === "practice" ? "Not on the leaderboard" : placeLine({ best: me.best, rank: me.rank, total: me.total, phase }),
+          moved: rankBefore.current !== null && me.rank !== null ? Math.max(0, rankBefore.current - me.rank) : 0,
         });
         return;
       }
@@ -610,6 +622,7 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
             quality={quality}
             lockId={lockId}
             live={playing || stage.kind === "done"}
+            demo={!reducedMotion && (stage.kind === "loading" || stage.kind === "title" || stage.kind === "starting")}
             onEvent={onEvent}
             onHit={onHit}
             onSlow={onSlow}
@@ -626,6 +639,7 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
         {/* Fireworks for beating the last boss, from the end through the results; confetti for a new best. */}
         {cleared && <Celebrate kind="fireworks" />}
         {stage.kind === "done" && stage.newBest && <Celebrate kind="confetti" />}
+        {stage.kind === "done" && !stage.newBest && !cleared && kind !== "practice" && <Celebrate kind="cheer" />}
 
         <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center font-game ${stage.kind === "done" ? "overflow-y-auto" : ""}`}>
           {stage.kind === "run" && count > 0 && (
@@ -634,7 +648,7 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
             </p>
           )}
           {(stage.kind === "loading" || stage.kind === "title") && (
-            <Title loading={stage.kind === "loading"} kind={kind} solo={solo} onStart={() => void begin()} onExit={onExit} />
+            <Title loading={stage.kind === "loading"} kind={kind} solo={solo} lobby={lobby} onStart={() => void begin()} onExit={onExit} />
           )}
           {stage.kind === "starting" && <Notice><Loader label="Getting ready…" /></Notice>}
           {playing && sceneFailed && <Notice>{SCENE_FAILED}</Notice>}
@@ -649,7 +663,8 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
           )}
           {stage.kind === "done" && (
             <Results score={stage.answer.score} newBest={stage.newBest} line={stage.line} stats={stage.stats}
-              practice={kind === "practice"}
+              practice={kind === "practice"} moved={stage.moved}
+              rank={stage.answer.view.me.rank} total={stage.answer.view.me.total} left={lobby?.left ?? null}
               onPlayAgain={kind === null ? () => { input.current?.focus(); void begin(); } : null}
               onBack={() => latest.current.onDone(stage.answer, stage.local)} />
           )}
@@ -675,40 +690,93 @@ export function SlimeGame({ token, kind = null, solo = false, start, submit, onD
   );
 }
 
-/** The title screen: the game's name over the meadow, and Start once the scene has loaded. */
-function Title({ loading, kind, solo, onStart, onExit }: { loading: boolean; kind: RunKind | null; solo: boolean; onStart: () => void; onExit: () => void }) {
+/**
+ * The title screen (D922): the game's name over the meadow, where a few slimes hop (the scene's
+ * `demo`), its letters dropping in one by one and then bobbing; the player's best, place and
+ * which attempt of the day this is, as badges; and Start once the scene has loaded. The letters
+ * stay still with reduced motion.
+ */
+function Title({ loading, kind, solo, lobby, onStart, onExit }: {
+  loading: boolean; kind: RunKind | null; solo: boolean; lobby?: Lobby; onStart: () => void; onExit: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Once they have landed, the letters bob in a slow wave.
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const letters = heading.current?.querySelectorAll<HTMLElement>("[data-letter]") ?? [];
+    const bobs = [...letters].map((el, i) => el.animate?.(
+      [{ transform: "translateY(0)" }, { transform: "translateY(-0.09em)" }, { transform: "translateY(0)" }],
+      { duration: 1600, delay: 900 + i * 90, iterations: Infinity, easing: "ease-in-out" },
+    ));
+    return () => bobs.forEach((b) => b?.cancel());
+  }, []);
+  const chip = "flex items-baseline gap-1.5 rounded-full bg-background/85 px-3.5 py-1.5 font-sans text-foreground shadow-sm backdrop-blur-sm";
+  const label = "text-[0.68rem] font-bold uppercase tracking-[0.08em] text-muted-foreground";
+  let n = 0;
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-5 animate-in fade-in zoom-in-95 duration-500">
-      <h1 className="font-game text-6xl leading-none tracking-tight sm:text-8xl"
+    // The name and badges ride high and the rest sits low, so the slimes hop in the open between.
+    <div className="pointer-events-auto flex h-full w-full flex-col items-center justify-between gap-4 py-[5vh]">
+      <div className="flex flex-col items-center gap-4">
+      <h1 ref={heading} aria-label={GAME_TITLE} className="font-game text-6xl leading-none tracking-tight sm:text-8xl"
         style={{
           color: css(TITLE_INK), WebkitTextStroke: `4px ${css(LABEL_INK)}`, paintOrder: "stroke fill",
           textShadow: `0 5px 0 ${css(SLIMES[2])}, 0 10px 0 ${css(SLIMES[1])}, 0 16px 24px ${css(LABEL_INK, 0.3)}`,
         }}>
-        {GAME_TITLE}
+        {GAME_TITLE.split(" ").map((word, w) => (
+          <span key={w} aria-hidden className={`inline-block whitespace-nowrap ${w > 0 ? "ml-[0.22em]" : ""}`}>
+            {[...word].map((ch) => {
+              const i = n++;
+              return (
+                <span key={i} className="inline-block motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:slide-in-from-top-12 motion-safe:fill-mode-both motion-safe:duration-500"
+                  style={{ animationDelay: `${i * 60}ms` }}>
+                  <span data-letter className="inline-block">{ch}</span>
+                </span>
+              );
+            })}
+          </span>
+        ))}
       </h1>
-      <p className="max-w-xs rounded-2xl bg-background/85 px-4 py-2 font-sans text-base text-foreground shadow-sm backdrop-blur-sm">
-        Type a slime&apos;s word to pop it before it bites. You have 3 minutes, and the last boss is the final slime.
-      </p>
-      {kind && (
-        <p className="max-w-xs rounded-2xl bg-background/85 px-4 py-2 font-sans text-base text-foreground shadow-sm backdrop-blur-sm">
-          <strong className="block font-game text-xl">{kind === "practice" ? "Practice run" : solo ? "One of today’s attempts" : "Official attempt"}</strong>
-          {kind === "practice" ? "It doesn’t count." : solo ? "Your best one counts." : "It counts for the leaderboard."} It is used as soon as you press Start.
+      {lobby && (lobby.best !== null || lobby.rank !== null) && (
+        <p className="flex flex-wrap justify-center gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:fill-mode-both motion-safe:duration-500" style={{ animationDelay: "700ms" }}>
+          {lobby.best !== null && (
+            <span className={chip}><span className={label}>Your best</span><span className="font-game text-lg tabular-nums">{lobby.best.toLocaleString("en")}</span></span>
+          )}
+          {lobby.rank !== null && (
+            <span className={chip}><span className={label}>Rank</span><span className="font-game text-lg tabular-nums">#{lobby.rank}</span><span className="text-xs text-muted-foreground">of {lobby.total}</span></span>
+          )}
         </p>
       )}
+      </div>
+      <div className="flex flex-col items-center gap-3">
+      <div className="max-w-xs rounded-2xl bg-background/85 px-4 py-2.5 font-sans text-sm text-foreground shadow-sm backdrop-blur-sm">
+        {kind && (
+          <p className="mb-1 font-game text-xl leading-tight">
+            {kind === "practice" ? "Practice run" : solo ? lobby?.attempt ?? "One of today’s attempts" : "Official attempt"}
+          </p>
+        )}
+        <p>Type a slime&apos;s word to pop it before it bites. You have 3 minutes, and the last boss is the final slime.</p>
+        {kind && (
+          <p className="mt-1 font-bold">
+            {kind === "practice" ? "It doesn’t count." : solo ? "Your best one counts." : "It counts for the leaderboard."} It is used as soon as you press Start.
+          </p>
+        )}
+      </div>
       {loading ? (
         <div className="rounded-2xl bg-background/85 px-6 py-4 shadow-sm backdrop-blur-sm">
           <Loader label="Loading the meadow…" />
         </div>
       ) : (
-        <span className="flex flex-col items-center gap-1.5">
+        <span className="flex flex-col items-center gap-1.5 motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:fade-in motion-safe:duration-300">
           <Button type="button" onClick={onStart}
-            className="h-16 rounded-full px-14 font-game text-3xl shadow-lg motion-safe:animate-pulse">
+            className="h-[4.5rem] rounded-full px-16 font-game text-4xl transition-transform active:translate-y-1 active:scale-95 motion-safe:animate-pulse"
+            style={{ boxShadow: `0 7px 0 ${css(LABEL_INK, 0.28)}, 0 14px 28px ${css(LABEL_INK, 0.22)}` }}>
             Start
           </Button>
           <span className="hidden font-sans text-sm text-foreground/70 pointer-fine:block">or press Enter</span>
         </span>
       )}
       <Button type="button" variant="ghost" className="bg-background/60" onClick={onExit}>Back</Button>
+      </div>
     </div>
   );
 }
