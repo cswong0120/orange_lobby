@@ -1,3 +1,2 @@
-/** InBody weigh-out (D1030-D1036), client-safe entry: the levels and scoring, and the figure stepper. */
+/** InBody weigh-out (D1030-D1037), client-safe entry: the levels and scoring. */
 export * from "./levels";
-export { FigureStepper } from "./portal/FigureStepper";

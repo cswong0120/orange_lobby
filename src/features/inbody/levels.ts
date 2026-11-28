@@ -46,25 +46,17 @@ export const withUnit = (m: Metric, v: number | string) => `${v}${unitText(m)}`;
  * The questions one challenger answers: their level's figures, made required, each saying its
  * Week 1 value; other levels' figures dropped; the activity's other questions (the sheet photo) kept.
  */
-export function levelQuestions(questions: RegistrationQuestion[], b: Baseline): StepperQuestion[] {
+export function levelQuestions(questions: RegistrationQuestion[], b: Baseline): RegistrationQuestion[] {
   const scored = LEVELS[b.level].scored;
   return questions.flatMap((q) => {
     const m = metricOf(q.key);
     if (!m) return [q];
     if (!scored.includes(m)) return [];
     const was = b[m];
-    return [{ ...q, required: true, ...(was !== null ? { description: `Week 1: ${withUnit(m, was)}`, week1: was } : {}) }];
+    return [{ ...q, required: true, ...(was !== null ? { description: `Week 1: ${withUnit(m, was)}` } : {}) }];
   });
 }
 
-/** A figure question as the form draws it: −/+ around the box, starting from Week 1 (D1034). */
-export type StepperQuestion = RegistrationQuestion & { week1?: number };
-
-/** The figure a question asks for, and its unit, when it is one of a weigh-out's; null otherwise. */
-export function stepperOf(q: RegistrationQuestion): { unit: string } | null {
-  const m = q.type === "number" ? metricOf(q.key) : null;
-  return m ? { unit: METRICS[m].unit } : null;
-}
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

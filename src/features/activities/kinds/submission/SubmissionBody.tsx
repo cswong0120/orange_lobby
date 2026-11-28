@@ -205,7 +205,7 @@ export async function SubmissionBody({ entry: { form: f, state, mine, group, rev
     const baseline = await getBaseline(f.id, selfId);
     const asked = baseline ? { ...f, questions: levelQuestions(f.questions, baseline) } : f;
     return (
-      <WeighOutBody f={f} baseline={baseline} entry={mine[0] ?? null} today={nowInKL().date} lang={lang} closed={state.reason === "closed"}
+      <WeighOutBody f={f} baseline={baseline} entry={mine[0] ?? null} lang={lang} closed={state.reason === "closed"}
         revoked={<RevokedList lang={lang} entries={revoked} canResend={state.can} />}
         submit={baseline && canAdd(state, proxy) ? (
           <ActivityActionDialog key={mine.length} label={submitLabel(f, lang)} title={f.name} defaultOpen={writing}>
