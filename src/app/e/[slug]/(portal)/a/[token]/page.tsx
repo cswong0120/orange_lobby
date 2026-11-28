@@ -101,8 +101,8 @@ export default async function PersonalHome({ params, searchParams }: {
     portalLang(event),
     // D755: the layout's answer again (memoised): when its popup applies, the home-screen one waits.
     event.status === "draft" ? null : portalPopupFor(event.id, attendee.id, attendee.category),
-    // D1039: the season recap banner, once the attendee's video is uploaded and published.
-    recapFor(event.id, attendee.id),
+    // D1039: the season recap banner, once the attendee's video is uploaded and the organiser's switch is on (D1040).
+    recapFor(event, attendee.id),
   ]);
   const d = t(lang);
   // Only an attendee who can see an activity pays for the cards' queries (D214), and only an

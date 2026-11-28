@@ -10,7 +10,7 @@ export default async function RecapPage({ params }: { params: Promise<{ slug: st
   const { event, attendee } = await loadPortalAttendee(slug, token);
   // A draft shows only "Coming soon" (the layout's chrome); see isUnpublished.
   if (isUnpublished(event)) return null;
-  const recap = await recapFor(event.id, attendee.id);
+  const recap = await recapFor(event, attendee.id);
   const urls = recap && (await signedRecapUrls(recap.path, "ecopia-wellness-2026-recap.mp4"));
 
   return (

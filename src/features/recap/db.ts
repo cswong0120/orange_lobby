@@ -1,14 +1,26 @@
 import "server-only";
 import { serviceClient } from "@/lib/supabase/service";
+import type { Event } from "@/lib/types";
 
 const BUCKET = "recaps";
 
-/** The attendee's season recap video (D1039), or null until the team has uploaded and published it. */
-export async function recapFor(eventId: string, attendeeId: string): Promise<{ path: string } | null> {
+/**
+ * The attendee's season recap video (D1039), or null: none uploaded for them, or the organiser
+ * has recaps switched off (D1040). With the switch off there is no query at all.
+ */
+export async function recapFor(event: Pick<Event, "id" | "recap_on">, attendeeId: string): Promise<{ path: string } | null> {
+  if (!event.recap_on) return null;
   const { data, error } = await serviceClient().from("recap_videos").select("path")
-    .eq("event_id", eventId).eq("attendee_id", attendeeId).eq("published", true).maybeSingle();
+    .eq("event_id", event.id).eq("attendee_id", attendeeId).maybeSingle();
   if (error) throw error;
   return data;
+}
+
+/** How many recap videos the team has uploaded for the event (D1040), for the Settings switch. */
+export async function recapCount(eventId: string): Promise<number> {
+  const { count, error } = await serviceClient().from("recap_videos").select("attendee_id", { count: "exact", head: true }).eq("event_id", eventId);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 /**

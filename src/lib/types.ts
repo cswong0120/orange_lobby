@@ -138,6 +138,8 @@ export type Event = {
   all_groups: boolean;
   /** D388: the check-in pill on the portal badge. It follows the running checkpoint; off hides it. */
   badge_checkin: boolean;
+  /** D1040: attendees see their season recap video (features/recap) once it is uploaded. */
+  recap_on: boolean;
   /** The shared crew scanner link's authority. Null until an admin mints one. Never shown to attendees. */
   crew_token: string | null;
   /** D715: a draft's preview link, for the client to see the portal as live without signing in. Null when off. */
