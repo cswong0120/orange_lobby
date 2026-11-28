@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet } from "@/com
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useLang, useT, type Dict } from "@/features/language/client";
 import { PhoneInput } from "@/components/portal/PhoneInput";
+import { FigureStepper, stepperOf, type StepperQuestion } from "@/features/inbody/client";
 
 const inputClass = "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 
@@ -80,6 +81,9 @@ function renderQuestion(q: RegistrationQuestion, current: string, d: Dict["submi
     );
   }
   if (q.type === "phone") return <PhoneQuestion q={q} current={current} />;
+  // D1034: a weigh-out's figure gets − and + around it, starting from the Week 1 value.
+  const figure = stepperOf(q);
+  if (figure) return <FigureStepper id={id} name={q.key} required={q.required} defaultValue={current} unit={figure.unit} week1={(q as StepperQuestion).week1} decimals={q.decimals} />;
   const type = q.type === "number" ? "number" : "text";
   // D370: a limited number question opens the decimal keypad and lets the browser say "at least 1" first.
   const limits = q.type === "number" ? numberInputAttrs(q) : null;

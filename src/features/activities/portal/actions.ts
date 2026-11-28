@@ -15,6 +15,7 @@ import { pairRefusal } from "../lib/pairs";
 import { getAttendee } from "@/lib/db/attendees";
 import { createRequest, withdrawRequest, requestsForAttendee } from "../db/activity-requests";
 import { bookingArrivalsFor } from "@/lib/db/checkins";
+import { weighOutForm } from "@/features/inbody";
 import { readAnswers, discardUploads, saveOrDiscard, deleteReplacedFiles, deleteEntryFiles } from "../lib/submission-uploads";
 import { nowInKL } from "@/lib/time";
 import { flashPath } from "@/lib/flash";
@@ -364,6 +365,8 @@ export async function withdrawRequestAction(slug: string, token: string, request
  */
 const submitMessages = (d: Dict): Record<SubmitCode, string> => d.submission.result;
 
+const NO_WEEK_1 = "We don't have your Week 1 InBody numbers for this challenge. Please ask the organisers.";
+
 /** Renamed from submitFormAction: there is no `forms` route left for it to be named after (D178). */
 export async function submitAnswersAction(slug: string, token: string, activityId: string, fd: FormData) {
   const { event, attendee } = await loadPortalAttendee(slug, token);
@@ -425,7 +428,10 @@ export async function submitAnswersAction(slug: string, token: string, activityI
   // returns (D168), and anything this request uploaded that does not end up in a stored
   // submission is discarded by path — never by activity or by attendee, which could reach a
   // previous submission.
-  const form = await readAnswers(activity, fd, {}, lang);
+  // D1035: a weigh-out asks only the person's level figures, and only of a challenger with a Week 1 scan.
+  const asked = await weighOutForm(activity, member.id);
+  if (!asked) redirect(flashPath(path, NO_WEEK_1, "error"));
+  const form = await readAnswers(asked, fd, {}, lang);
   if (!form.ok) redirect(flashPath(path, form.error, "error"));
 
   // `canSubmit` decided what the page drew; it is never consulted here. Only `submit_answers`
@@ -500,7 +506,9 @@ export async function editMySubmissionAction(slug: string, token: string, activi
     }
   }
 
-  const form = await readAnswers(activity, fd, current.answers, lang);
+  const asked = await weighOutForm(activity, current.attendee_id);
+  if (!asked) redirect(flashPath(path, NO_WEEK_1, "error"));
+  const form = await readAnswers(asked, fd, current.answers, lang);
   if (!form.ok) redirect(flashPath(path, form.error, "error"));
 
   const keys = new Set(activity.questions.map((q) => q.key));

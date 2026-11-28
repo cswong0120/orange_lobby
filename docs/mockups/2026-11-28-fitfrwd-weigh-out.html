@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FITFRWD weigh-out — mockups</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1c1917; --mute:#78716c; --line:#e7e5e4; --soft:#fafaf9; --accent:#c2410c; --accent-soft:#fff7ed; --good:#15803d; --good-soft:#f0fdf4; --bad:#dc2626; --bad-soft:#fef2f2; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:#f5f5f4; }
+  header.page { max-width:1200px; margin:0 auto; padding:32px 24px 8px; }
+  header.page h1 { margin:0 0 4px; font-size:22px; }
+  header.page p { margin:0; color:var(--mute); max-width:760px; }
+  .row { max-width:1200px; margin:0 auto; padding:24px; display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start; }
+  .label { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:0 0 10px; }
+  .note { font-size:13px; color:var(--mute); margin:10px 0 0; max-width:340px; }
+
+  /* phone */
+  .phone { width:360px; background:#fff; border-radius:28px; border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.06); overflow:hidden; }
+  .bar { padding:14px 18px; border-bottom:1px solid var(--line); font-weight:700; display:flex; gap:10px; align-items:center; }
+  .bar .back { color:var(--mute); font-weight:400; }
+  .body { padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .level { display:flex; gap:12px; align-items:center; padding:14px; border-radius:16px; background:var(--accent-soft); border:1px solid #fed7aa; }
+  .level .num { width:44px; height:44px; border-radius:12px; background:var(--accent); color:#fff; font-weight:800; display:grid; place-items:center; font-size:18px; flex:none; }
+  .level .k { font-size:12px; color:#9a3412; font-weight:600; }
+  .level .n { font-weight:800; font-size:16px; }
+  .level .w { font-size:12px; color:#9a3412; }
+  .card { border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  .card h2 { margin:0; padding:12px 14px; font-size:14px; border-bottom:1px solid var(--line); background:var(--soft); display:flex; justify-content:space-between; }
+  .card h2 span { font-weight:400; color:var(--mute); }
+  .metrics { display:grid; grid-template-columns:1fr 1fr; }
+  .metric { padding:10px 14px; border-bottom:1px solid var(--line); }
+  .metric:nth-child(odd) { border-right:1px solid var(--line); }
+  .metric .k { font-size:12px; color:var(--mute); }
+  .metric .v { font-weight:700; font-size:17px; }
+  .metric.scored { background:var(--accent-soft); }
+  .metric.scored .k { color:#9a3412; font-weight:600; }
+  .btn { display:block; text-align:center; padding:13px; border-radius:12px; background:var(--accent); color:#fff; font-weight:800; font-size:16px; border:0; width:100%; }
+  .muted { color:var(--mute); font-size:13px; }
+
+  /* form */
+  .field label { display:block; font-weight:700; font-size:14px; margin-bottom:4px; }
+  .field .was { font-weight:400; color:var(--mute); font-size:12px; }
+  .input { display:flex; border:1px solid #d6d3d1; border-radius:10px; overflow:hidden; }
+  .input div { flex:1; padding:11px 12px; color:var(--mute); }
+  .input span { padding:11px 12px; background:var(--soft); color:var(--mute); border-left:1px solid #d6d3d1; }
+  .upload { border:1.5px dashed #d6d3d1; border-radius:12px; padding:18px; text-align:center; color:var(--mute); font-size:13px; }
+  .sheet { position:relative; }
+  .sheet .dim { position:absolute; inset:0; background:rgba(0,0,0,.35); }
+
+  /* result */
+  .result { border-radius:16px; padding:16px; text-align:center; }
+  .result.good { background:var(--good-soft); border:1px solid #bbf7d0; color:var(--good); }
+  .result.bad { background:var(--bad-soft); border:1px solid #fecaca; color:var(--bad); }
+  .result .big { font-size:34px; font-weight:800; line-height:1.1; }
+  .result .sub { font-size:13px; opacity:.9; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:14px; }
+  table.cmp th { text-align:right; font-size:12px; color:var(--mute); font-weight:600; padding:8px 14px; background:var(--soft); }
+  table.cmp th:first-child, table.cmp td:first-child { text-align:left; }
+  table.cmp td { padding:9px 14px; border-top:1px solid var(--line); text-align:right; }
+  .pos { color:var(--good); font-weight:700; }
+  .neg { color:var(--bad); font-weight:700; }
+
+  /* admin */
+  .admin { flex:1; min-width:640px; background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .admin .top { padding:18px 22px 0; }
+  .admin .top h2 { margin:0; font-size:20px; }
+  .tabs { display:flex; gap:22px; padding:14px 22px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .tabs div { padding-bottom:10px; color:var(--mute); }
+  .tabs .on { color:var(--ink); font-weight:700; border-bottom:2px solid var(--ink); }
+  .chips { display:flex; gap:8px; padding:16px 22px; flex-wrap:wrap; }
+  .chip { padding:6px 12px; border-radius:999px; border:1px solid var(--line); font-size:13px; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .formula { padding:0 22px 12px; font-size:13px; color:var(--mute); }
+  table.rank { width:100%; border-collapse:collapse; font-size:14px; }
+  table.rank th { text-align:right; font-size:12px; color:var(--mute); font-weight:600; padding:9px 14px; border-bottom:1px solid var(--line); background:var(--soft); }
+  table.rank td { text-align:right; padding:10px 14px; border-bottom:1px solid var(--line); }
+  table.rank th:nth-child(-n+2), table.rank td:nth-child(-n+2) { text-align:left; }
+  table.rank tr.wait td { color:var(--mute); }
+  .medal { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:999px; font-weight:800; font-size:12px; background:#f5f5f4; }
+  .m1 { background:#fde68a; } .m2 { background:#e5e7eb; } .m3 { background:#fed7aa; }
+  .foot { padding:12px 22px; font-size:13px; color:var(--mute); }
+</style>
+</head>
+<body>
+
+<header class="page">
+  <h1>FITFRWD weigh-out — mockups</h1>
+  <p>A new submission activity on ecphub, "FITFRWD Weigh-Out". Each person sees the level they signed up for and their Week 1 InBody numbers, fills only what their level is scored on, and gets their own result. The ranking per level is admin-only. Every figure below is worked out from the formulas you approved.</p>
+</header>
+
+<div class="row">
+  <!-- 1. before submitting -->
+  <div>
+    <p class="label">1 · Attendee, before the weigh-out</p>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> FITFRWD Weigh-Out</div>
+      <div class="body">
+        <div class="level">
+          <div class="num">1</div>
+          <div><div class="k">Your challenge</div><div class="n">Weight Loss</div><div class="w">Scored on: weight</div></div>
+        </div>
+        <div class="card">
+          <h2>Week 1 weigh-in <span>InBody</span></h2>
+          <div class="metrics" id="w1-khushi"></div>
+        </div>
+        <p class="muted">Do your final InBody scan, then send in your numbers and a photo of the whole result sheet.</p>
+        <button class="btn">Submit weigh-out</button>
+      </div>
+    </div>
+    <p class="note">Everyone sees all seven Week 1 figures; the one their level is scored on is highlighted.</p>
+  </div>
+
+  <!-- 2. the form -->
+  <div>
+    <p class="label">2 · The form (Level 5 example)</p>
+    <div class="phone sheet">
+      <div class="bar"><span class="back">✕</span> FITFRWD Weigh-Out</div>
+      <div class="body">
+        <div class="field">
+          <label>Percent Body Fat <span class="was">· Week 1: 25.7%</span></label>
+          <div class="input"><div>e.g. 24.5</div><span>%</span></div>
+        </div>
+        <div class="field">
+          <label>Skeletal Muscle Mass (SMM) <span class="was">· Week 1: 30.7 kg</span></label>
+          <div class="input"><div>e.g. 31.0</div><span>kg</span></div>
+        </div>
+        <div class="field">
+          <label>Photo of your InBody result sheet</label>
+          <div class="upload">Tap to add a photo<br>The whole sheet, so we can check your numbers</div>
+        </div>
+        <button class="btn">Submit</button>
+      </div>
+    </div>
+    <p class="note">Only the fields for their level. Level 1 asks weight, 2 visceral fat, 3 PBF, 4 SMM, 5 PBF + SMM, 6 InBody score. The photo question is the activity's own and can be edited or removed in the question editor.</p>
+  </div>
+
+  <!-- 3. after -->
+  <div>
+    <p class="label">3 · Attendee, after submitting</p>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> FITFRWD Weigh-Out</div>
+      <div class="body">
+        <div class="level">
+          <div class="num">5</div>
+          <div><div class="k">Your challenge</div><div class="n">Body Recomposition</div><div class="w">Scored on: body fat % and muscle</div></div>
+        </div>
+        <div class="result" id="res-jw"></div>
+        <div class="card">
+          <h2>Week 1 vs weigh-out</h2>
+          <table class="cmp" id="cmp-jw"></table>
+        </div>
+        <p class="muted">Winners are announced at the end of the challenge.</p>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="label">3b · A result that went backwards</p>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> FITFRWD Weigh-Out</div>
+      <div class="body">
+        <div class="level">
+          <div class="num">3</div>
+          <div><div class="k">Your challenge</div><div class="n">Body Fat Loss</div><div class="w">Scored on: body fat %</div></div>
+        </div>
+        <div class="result bad" id="res-sydney"></div>
+        <div class="card">
+          <h2>Week 1 vs weigh-out</h2>
+          <table class="cmp" id="cmp-sydney"></table>
+        </div>
+      </div>
+    </div>
+    <p class="note">No "disqualified" — a result that went the wrong way is a negative score in red, and ranks below everyone who improved.</p>
+  </div>
+</div>
+
+<div class="row">
+  <div class="admin">
+    <p class="label" style="padding:18px 22px 0;margin:0">4 · Admin, the activity's new Results tab</p>
+    <div class="top"><h2>FITFRWD Weigh-Out</h2></div>
+    <div class="tabs"><div>Overview</div><div>Submissions</div><div class="on">Results</div><div>Settings</div></div>
+    <div class="chips" id="chips"></div>
+    <div class="formula" id="formula"></div>
+    <table class="rank" id="rank"></table>
+    <div class="foot" id="foot"></div>
+  </div>
+</div>
+
+<script>
+// Week 1 rows are from the FITFRWD sheet; the weigh-out figures are invented for the mockup.
+const LEVELS = {
+  1: { name: "Weight Loss", formula: "(Week 1 kg − weigh-out kg) ÷ Week 1 kg × 100" },
+  2: { name: "Visceral Fat Reduction", formula: "(Week 1 level − weigh-out level) ÷ Week 1 level × 100" },
+  3: { name: "Body Fat Loss", formula: "(Week 1 PBF − weigh-out PBF) ÷ Week 1 PBF × 100" },
+  4: { name: "Muscle Gain", formula: "(weigh-out SMM − Week 1 SMM) ÷ Week 1 SMM × 100" },
+  5: { name: "Body Recomposition", formula: "fat loss % (as Level 3) + muscle gain % (as Level 4) = points" },
+  6: { name: "Overall InBody Score", formula: "(weigh-out score − Week 1 score) ÷ Week 1 score × 100" },
+};
+const drop = (a, b) => (a - b) / a * 100;   // lower is better
+const rise = (a, b) => (b - a) / a * 100;   // higher is better
+function score(level, w1, w10) {
+  switch (level) {
+    case 1: return drop(w1.weight, w10.weight);
+    case 2: return drop(w1.visceral, w10.visceral);
+    case 3: return drop(w1.pbf, w10.pbf);
+    case 4: return rise(w1.smm, w10.smm);
+    case 5: return drop(w1.pbf, w10.pbf) + rise(w1.smm, w10.smm);
+    case 6: return rise(w1.score, w10.score);
+  }
+}
+const unit = (l) => (l === 5 ? " pts" : "%");
+const fmt = (n, l) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}${unit(l)}`;
+const cls = (n) => (n < 0 ? "neg" : "pos");
+
+const khushi = { weight: 67.8, smm: 23.4, bfm: 24.8, bmi: 24.6, pbf: 36.5, visceral: 12, score: 66 };
+const METRICS = [["weight","Weight","kg"],["smm","Skeletal Muscle Mass","kg"],["bfm","Body Fat Mass","kg"],["bmi","BMI",""],["pbf","Percent Body Fat","%"],["visceral","Visceral Fat","level"],["score","InBody Score","/100"]];
+document.getElementById("w1-khushi").innerHTML = METRICS.map(([k, label, u]) =>
+  `<div class="metric${k === "weight" ? " scored" : ""}"><div class="k">${label}</div><div class="v">${khushi[k]}${u && u !== "level" ? ` <small style="font-weight:400;color:#78716c">${u}</small>` : ""}</div></div>`).join("");
+
+function after(id, level, rows, w1, w10) {
+  const s = score(level, w1, w10);
+  const el = document.getElementById("res-" + id);
+  el.className = "result " + (s < 0 ? "bad" : "good");
+  el.innerHTML = `<div class="sub">Your result</div><div class="big">${fmt(s, level)}</div><div class="sub">${s < 0 ? "Went the wrong way this time — keep at it!" : "improvement since Week 1"}</div>`;
+  document.getElementById("cmp-" + id).innerHTML = `<tr><th></th><th>Week 1</th><th>Weigh-out</th><th>Change</th></tr>` +
+    rows.map(([k, label, lowerBetter, u]) => {
+      const pct = lowerBetter ? drop(w1[k], w10[k]) : rise(w1[k], w10[k]);
+      return `<tr><td>${label}</td><td>${w1[k]}${u}</td><td>${w10[k]}${u}</td><td class="${cls(pct)}">${fmt(pct, 0)}</td></tr>`;
+    }).join("");
+}
+after("jw", 5, [["pbf","Body fat",true,"%"],["smm","Muscle (SMM)",false," kg"]], { pbf: 25.7, smm: 30.7 }, { pbf: 24.1, smm: 31.2 });
+after("sydney", 3, [["pbf","Body fat",true,"%"]], { pbf: 41.7 }, { pbf: 42.3 });
+
+// Admin: sheet Week 1 figures, invented weigh-outs, null = not sent yet.
+const people = {
+  1: [["Khushi",{weight:67.8},{weight:64.9}],["Hanna",{weight:61.9},{weight:60.2}],["JIAHUI",{weight:61},{weight:58.1}],["Roon",{weight:83.8},{weight:78.4}],["Fadh",{weight:61},{weight:61.6}],["YP Wong",{weight:65.8},null]],
+  2: [["Ivy Lim",{visceral:8},{visceral:7}]],
+  3: [["Sydney",{pbf:41.7},{pbf:42.3}],["Izzah",{pbf:32.2},{pbf:29.9}],["Chelle",{pbf:39.3},{pbf:37.0}],["Cher",{pbf:34.7},null]],
+  4: [["FIZA",{smm:19.1},{smm:19.6}],["IZZAT",{smm:25.8},{smm:26.6}],["Hah",{smm:18.7},{smm:18.5}]],
+  5: [["JW",{pbf:25.7,smm:30.7},{pbf:24.1,smm:31.2}],["Alina",{pbf:29.4,smm:14.7},{pbf:27.0,smm:15.1}],["Siaooo",{pbf:28.3,smm:26.7},{pbf:28.9,smm:26.9}]],
+  6: [["Syahid",{score:71},{score:75}],["WENG HANG",{score:73},{score:74}],["Jia Meng",{score:66},{score:72}]],
+};
+const SHOW = { 1:[["weight"," kg"]], 2:[["visceral",""]], 3:[["pbf","%"]], 4:[["smm"," kg"]], 5:[["pbf","%"],["smm"," kg"]], 6:[["score",""]] };
+let on = 1;
+function draw() {
+  document.getElementById("chips").innerHTML = Object.entries(LEVELS).map(([l, v]) =>
+    `<div class="chip${+l === on ? " on" : ""}" onclick="on=${l};draw()" style="cursor:pointer">Level ${l} · ${v.name} <span style="opacity:.6">${people[l].length}</span></div>`).join("");
+  document.getElementById("formula").textContent = "Formula: " + LEVELS[on].formula;
+  const cols = SHOW[on];
+  const rows = people[on].map(([n, a, b]) => ({ n, a, b, s: b ? score(on, a, b) : null }))
+    .sort((x, y) => (y.s ?? -Infinity) - (x.s ?? -Infinity));
+  const head = cols.map(([k]) => `<th>Week 1 ${k.toUpperCase()}</th><th>Weigh-out ${k.toUpperCase()}</th>`).join("");
+  let rank = 0;
+  document.getElementById("rank").innerHTML = `<tr><th>#</th><th>Name</th>${head}<th>${on === 5 ? "Points" : "Improvement"}</th></tr>` +
+    rows.map((r) => {
+      if (r.s === null) return `<tr class="wait"><td></td><td>${r.n}</td>${cols.map(([k, u]) => `<td>${r.a[k]}${u}</td><td>—</td>`).join("")}<td>Not sent yet</td></tr>`;
+      rank++;
+      return `<tr><td><span class="medal ${rank <= 3 ? "m" + rank : ""}">${rank}</span></td><td>${r.n}</td>${cols.map(([k, u]) => `<td>${r.a[k]}${u}</td><td>${r.b[k]}${u}</td>`).join("")}<td class="${cls(r.s)}">${fmt(r.s, on)}</td></tr>`;
+    }).join("");
+  const sent = rows.filter((r) => r.s !== null).length;
+  document.getElementById("foot").textContent = `${sent} of ${rows.length} sent their weigh-out · ranked highest first · a tie keeps the same rank order as sent`;
+}
+draw();
+</script>
+</body>
+</html>

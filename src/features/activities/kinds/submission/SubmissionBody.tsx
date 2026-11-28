@@ -29,6 +29,7 @@ import { RichSections } from "@/components/portal/RichSections";
 import { block, note, forGroups, InfoRows } from "../../portal/detail-parts";
 import { t, type Lang } from "@/features/language";
 import { Say } from "@/features/language/client";
+import { getBaseline, isWeighOut, levelQuestions, WeighOutBody } from "@/features/inbody";
 
 /**
  * D391/D398: Edit and Delete on each entry this attendee may still change (`canEditOwn`) - the
@@ -199,6 +200,20 @@ export async function SubmissionBody({ entry: { form: f, state, mine, group, rev
   edit?: EditEntry;
   proxy: Proxy | null;
 }) {
+  // D1033: a weigh-out has its own page - the challenger's level and Week 1 scan, then their result.
+  if (isWeighOut(f)) {
+    const baseline = await getBaseline(f.id, selfId);
+    const asked = baseline ? { ...f, questions: levelQuestions(f.questions, baseline) } : f;
+    return (
+      <WeighOutBody f={f} baseline={baseline} entry={mine[0] ?? null} today={nowInKL().date} lang={lang} closed={state.reason === "closed"}
+        revoked={<RevokedList lang={lang} entries={revoked} canResend={state.can} />}
+        submit={baseline && canAdd(state, proxy) ? (
+          <ActivityActionDialog key={mine.length} label={submitLabel(f, lang)} title={f.name} defaultOpen={writing}>
+            <SubmitForm f={asked} slug={slug} token={token} state={state} proxy={proxy} />
+          </ActivityActionDialog>
+        ) : null} />
+    );
+  }
   const d = t(lang).submission;
   const dates = f.starts_on ? dayRange([f.starts_on, f.ends_on ?? f.starts_on], lang) : null;
   const addedBy = await addedByLine(f.event_id, mine);

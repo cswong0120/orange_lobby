@@ -11,6 +11,7 @@ import { GroupsNotDonePanel } from "./GroupsNotDonePanel";
 import { ParticipationPanel } from "./ParticipationPanel";
 import { LeaderboardPanel } from "./scoring/LeaderboardPanel";
 import { AdjustmentsCard, listAdjustments } from "@/features/adjustments";
+import { isWeighOut, listBaselines, ResultsPanel } from "@/features/inbody";
 import { CombinedPanel, pairActivities, pairForActivity, trackRows, TracksAdmin } from "@/features/tracks";
 import { TeamGrid } from "./scoring/TeamGrid";
 import { OpenSwitch } from "@/components/admin/OpenSwitch";
@@ -115,7 +116,7 @@ export async function SubmissionDetail({ ev, activity, requestedDay, tab, week, 
   const tableRows = (grouped ? bySubmission : submissions).filter((s) => !shownDay || s.submitted_on === shownDay.day);
   const dayLive = liveSubmissions(tableRows).length;
   const dayRevoked = tableRows.length - dayLive;
-  const tabs = activityTabs("submission", { submissions: live.length, notSubmitted: grouped ? notDone.length : missing.length, perDay: daily, grouped, scored, tracks: pair !== null });
+  const tabs = activityTabs("submission", { submissions: live.length, notSubmitted: grouped ? notDone.length : missing.length, perDay: daily, grouped, scored, tracks: pair !== null, results: isWeighOut(activity) });
   const current = resolveTab(tabs, tab);
   // Scored from the same read the portal and the export use (D375), and only when its tab is open.
   const challenge = current === "leaderboard" && scored ? await loadChallenge(ev, activity, today) : null;
@@ -132,6 +133,8 @@ export async function SubmissionDetail({ ev, activity, requestedDay, tab, week, 
   const elsewhere = gridTeam && pair && otherId
     ? await Promise.all([listDisqualifications(otherId), pairActivities(pair)]).then(([dq, both]) => ({ dq, name: both?.find((x) => x.id === otherId)?.name ?? "the other track" }))
     : null;
+  // D1036: the weigh-out's Week 1 scans, read only when its Results tab is open.
+  const baselines = current === "results" ? await listBaselines(activity.id) : null;
   const href = (t: ActivityTab) => activityHref(ev.id, activity.id, t);
 
   return (
@@ -249,6 +252,12 @@ export async function SubmissionDetail({ ev, activity, requestedDay, tab, week, 
               : <p className="text-sm text-muted-foreground">{combined.reason}</p>}
           </CardContent>
         </Card>
+      )}
+
+      {current === "results" && baselines && (
+        <ResultsPanel baselines={baselines}
+          answers={new Map(liveSubmissions(submissions).map((s) => [s.attendee_id, s.answers]))}
+          names={new Map(everyone.map((a) => [a.id, a.name]))} />
       )}
 
       {current === "leaderboard" && challenge && (
