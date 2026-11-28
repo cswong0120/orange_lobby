@@ -28,6 +28,7 @@ import { attendeeLink } from "@/lib/links";
 import { qrDataUrl } from "@/lib/qr";
 import { portalLang, t } from "@/features/language";
 import { portalPopupFor } from "@/features/popups";
+import { recapFor, RecapBanner } from "@/features/recap";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,7 @@ export default async function PersonalHome({ params, searchParams }: {
     games,
     lang,
     popup,
+    recap,
   ] = await Promise.all([
     loadHomeData(event, attendee, basePath, requestedDay),
     checkinPill(event, attendee.id),
@@ -99,6 +101,8 @@ export default async function PersonalHome({ params, searchParams }: {
     portalLang(event),
     // D755: the layout's answer again (memoised): when its popup applies, the home-screen one waits.
     event.status === "draft" ? null : portalPopupFor(event.id, attendee.id, attendee.category),
+    // D1039: the season recap banner, once the attendee's video is uploaded and published.
+    recapFor(event.id, attendee.id),
   ]);
   const d = t(lang);
   // Only an attendee who can see an activity pays for the cards' queries (D214), and only an
@@ -133,6 +137,7 @@ export default async function PersonalHome({ params, searchParams }: {
 
         <div className="flex flex-col gap-4 md:gap-5">
           {game && <GameBanner token={token} basePath={basePath} initial={game} />}
+          {recap && <RecapBanner basePath={basePath} />}
           <BadgeCard lang={lang} attendee={attendee} qr={qr} checkin={checkin} pins={resolvePins(event.pinned_fields, attendee, eventFields(event.registration_questions, event.attendee_fields), groupName)} />
           <div className="md:hidden">
             {/* No announcements yet: the banner's place holds the home-screen guide instead (D232). */}
