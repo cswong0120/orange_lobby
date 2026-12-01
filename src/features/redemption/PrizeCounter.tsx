@@ -1,0 +1,216 @@
+"use client";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Html5Qrcode } from "html5-qrcode";
+import { CameraOff, CircleCheck, CircleX, Gift, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { describeCameraError, type CameraProblem } from "@/lib/scan";
+import { createWedgeReader } from "@/lib/wedge";
+import { t } from "@/features/language/client";
+import { counterStatusAction, scanPrizeAction, signAtCounterAction, type CounterResult } from "./counter-actions";
+import { SignDialog } from "./SignDialog";
+
+const NAME_KEY = "prize-counter-name";
+// The staff name lives in localStorage, read as Scanner.tsx reads its mode: no setState in an effect.
+const nameListeners = new Set<() => void>();
+const readName = (): string | null => { try { return localStorage.getItem(NAME_KEY); } catch { return null; } };
+const subscribeName = (fn: () => void) => { nameListeners.add(fn); return () => { nameListeners.delete(fn); }; };
+const writeName = (n: string | null) => {
+  try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch { /* private mode: asked again next time */ }
+  nameListeners.forEach((fn) => fn());
+};
+const text = t("en").prize;
+
+/**
+ * The prize counter (D1047): staff scan a winner's badge (camera or hand scanner), see the prize,
+ * and wait for the winner to sign on their phone - or have them sign here instead. The staff
+ * name is asked once and kept on this device: it is the sheet's "Handed over by".
+ */
+export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: string; eventName: string; crewToken?: string }) {
+  const staffName = useSyncExternalStore(subscribeName, readName, () => null);
+  const [draft, setDraft] = useState("");
+  const [result, setResult] = useState<CounterResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [signing, setSigning] = useState(false);
+  // True once this screen watched the prize go from waiting to signed: "hand it over", not "already collected".
+  const [fresh, setFresh] = useState(false);
+  const [camera, setCamera] = useState<{ phase: "starting" | "ready" | "error"; problem?: CameraProblem }>({ phase: "starting" });
+  const busyRef = useRef(false);
+  const lastRef = useRef({ text: "", at: 0 });
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+
+  const scan = useCallback(async (scanned: string) => {
+    const now = Date.now();
+    if (!staffName || busyRef.current || (scanned === lastRef.current.text && now - lastRef.current.at < 3000)) return;
+    lastRef.current = { text: scanned, at: now };
+    busyRef.current = true; setBusy(true);
+    try { setFresh(false); setResult(await scanPrizeAction(eventId, scanned, staffName, crewToken)); }
+    catch { setResult({ kind: "error", message: "That didn't reach the server. Check the connection and scan again." }); }
+    finally { busyRef.current = false; setBusy(false); }
+  }, [eventId, crewToken, staffName]);
+
+  const startCamera = useCallback(() => {
+    let cancelled = false;
+    // Dynamic import: html5-qrcode touches `window` at load (as Scanner.tsx).
+    import("html5-qrcode").then(({ Html5Qrcode }) => {
+      if (cancelled) return;
+      const s = scannerRef.current ?? new Html5Qrcode("prize-reader");
+      scannerRef.current = s;
+      s.start({ facingMode: "environment" }, { fps: 8, qrbox: 220 }, (v) => void scan(v), () => {})
+        .then(() => { if (!cancelled) setCamera({ phase: "ready" }); })
+        .catch((e) => { if (!cancelled) setCamera({ phase: "error", problem: describeCameraError(e) }); });
+    });
+    return () => { cancelled = true; };
+  }, [scan]);
+
+  useEffect(() => {
+    if (!staffName) return;
+    const cancel = startCamera();
+    return () => {
+      cancel();
+      try { scannerRef.current?.stop().catch(() => {}); } catch { /* never started */ }
+    };
+  }, [staffName, startCamera]);
+
+  // A hand scanner types into the page; listened for on the window, outside text boxes.
+  useEffect(() => {
+    if (!staffName) return;
+    const reader = createWedgeReader();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.target instanceof HTMLInputElement) return;
+      const scanned = reader.feed(e.key, e.timeStamp);
+      if (scanned === null) return;
+      e.preventDefault();
+      void scan(scanned);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [staffName, scan]);
+
+  // Waiting for the winner's phone: ask every 2 s until it is signed.
+  const waitingId = result?.kind === "waiting" ? result.winnerId : null;
+  const waitingName = result?.kind === "waiting" ? result.name : "";
+  useEffect(() => {
+    if (!waitingId) return;
+    const id = setInterval(async () => {
+      try {
+        const next = await counterStatusAction(eventId, waitingId, waitingName, crewToken);
+        if (next.kind !== "waiting") { setFresh(next.kind === "collected"); setResult(next); }
+      } catch { /* next tick */ }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [eventId, crewToken, waitingId, waitingName]);
+
+  if (!staffName) {
+    return (
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = draft.trim();
+          if (!n) return;
+          writeName(n);
+        }}
+      >
+        <Label htmlFor="staff-name">Your name</Label>
+        <p className="text-sm text-muted-foreground">It goes on the client&rsquo;s record as the person who handed the prize over.</p>
+        <Input id="staff-name" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={80} autoComplete="name" required />
+        <Button type="submit" className="h-11">Start scanning</Button>
+      </form>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">
+        {eventName} · Handing over as <b className="text-foreground">{staffName}</b>{" "}
+        <button type="button" className="underline" onClick={() => { writeName(null); setResult(null); }}>Change</button>
+      </p>
+
+      <div className="relative min-h-[240px] overflow-hidden rounded-2xl bg-foreground">
+        <div id="prize-reader" />
+        {camera.phase === "starting" && <p className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-background/70">Starting camera…</p>}
+        {camera.phase === "error" && camera.problem && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-background">
+            <CameraOff className="size-7 text-background/70" />
+            <p className="text-lg font-extrabold">{camera.problem.title}</p>
+            <p className="text-sm text-background/70">{camera.problem.hint}</p>
+            <Button type="button" variant="secondary" className="mt-2 h-11 px-4" onClick={() => { setCamera({ phase: "starting" }); startCamera(); }}>Retry camera</Button>
+          </div>
+        )}
+      </div>
+
+      <div aria-live="polite">
+        {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking up…</p>}
+        {!busy && !result && <p className="text-sm text-muted-foreground">Scan a winner&rsquo;s QR to see their prize.</p>}
+        {!busy && result && <Outcome result={result} fresh={fresh} onSignHere={() => setSigning(true)} onNext={() => setResult(null)} />}
+      </div>
+
+      {result?.kind === "waiting" && (
+        <SignDialog
+          open={signing}
+          onOpenChange={setSigning}
+          name={result.name}
+          prize={result.prize}
+          text={text}
+          onConfirm={async (png) => {
+            const next = await signAtCounterAction(eventId, result.winnerId, result.name, staffName, png, crewToken);
+            if (next.kind === "error") return false;
+            setFresh(next.kind === "collected");
+            setResult(next);
+            setSigning(false);
+            return true;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Outcome({ result, fresh, onSignHere, onNext }: { result: CounterResult; fresh: boolean; onSignHere: () => void; onNext: () => void }) {
+  if (result.kind === "error") {
+    return <Card tone="bad" icon={<CircleX className="size-6" />} title="Can't look this up" body={result.message} onNext={onNext} />;
+  }
+  if (result.kind === "none") {
+    return <Card tone="bad" icon={<CircleX className="size-6" />} title={`${result.name} has no prize`} body="They are not a standing winner of any draw in this event." onNext={onNext} />;
+  }
+  const picture = result.image
+    // eslint-disable-next-line @next/next/no-img-element -- organiser upload of unknown size
+    ? <img src={result.image} alt="" className="size-16 shrink-0 rounded-xl bg-white object-contain p-1" />
+    : <Gift className="size-9 shrink-0" aria-hidden />;
+  if (result.kind === "collected") {
+    const how = result.signedOn === "counter" ? "signed at the counter" : "signed on their phone";
+    return fresh
+      ? <Card tone="good" icon={<CircleCheck className="size-6" />} title="Signed — hand it over" body={`${result.name} · ${result.prize} · ${how}.`} picture={picture} onNext={onNext} />
+      : <Card tone="bad" icon={<CircleX className="size-6" />} title="Already collected"
+          body={`${result.name} collected ${result.prize} on ${result.collectedAt}${result.collectedBy ? ` from ${result.collectedBy}` : ""}, ${how}. Don't hand it over again.`} picture={picture} onNext={onNext} />;
+  }
+  return (
+    <Card tone="wait" icon={<Loader2 className="size-6 animate-spin" />} title="Waiting for signature…" body={`${result.name} won ${result.prize}. A sign box has opened on their phone.`} picture={picture} onNext={onNext}>
+      <Button type="button" variant="outline" className="h-11" onClick={onSignHere}>Sign on this device instead</Button>
+    </Card>
+  );
+}
+
+function Card({ tone, icon, title, body, picture, onNext, children }: {
+  tone: "good" | "bad" | "wait"; icon: React.ReactNode; title: string; body: string; picture?: React.ReactNode; onNext: () => void; children?: React.ReactNode;
+}) {
+  const colour = tone === "good" ? "border-success bg-success-soft" : tone === "bad" ? "border-destructive bg-destructive-soft" : "border-border bg-muted";
+  return (
+    <div className={`flex flex-col gap-3 rounded-2xl border-2 p-4 ${colour}`}>
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 shrink-0">{icon}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <b className="text-lg leading-tight">{title}</b>
+          <p className="text-sm">{body}</p>
+        </div>
+        {picture}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {children}
+        <Button type="button" variant="ghost" className="h-11" onClick={onNext}>Scan next</Button>
+      </div>
+    </div>
+  );
+}

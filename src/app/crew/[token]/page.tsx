@@ -9,6 +9,7 @@ import { nowInKL } from "@/lib/time";
 import { shortDate } from "@/lib/text";
 import { Scanner } from "@/app/scan/[eventId]/Scanner";
 import { loadDoorSurvey } from "@/app/scan/[eventId]/door-survey-form";
+import { eventHasPrizes, PrizeCounterLink } from "@/features/redemption";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { ChevronRight, Flag } from "lucide-react";
@@ -64,6 +65,8 @@ export default async function CrewPage({ params, searchParams }: { params: Promi
 
   if (!active) {
     const grouped = checkpointsByDay(cps);
+    // D1047: the prize counter sits under the doors once a draw has a winner.
+    const prizes = await eventHasPrizes(ev.id);
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
         <header>
@@ -107,6 +110,7 @@ export default async function CrewPage({ params, searchParams }: { params: Promi
             ))}
           </div>
         )}
+        {prizes && <PrizeCounterLink href={`/crew/${token}/prizes`} />}
       </main>
     );
   }

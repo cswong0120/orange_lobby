@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { serviceClient } from "@/lib/supabase/service";
-import { parseConfig } from "@/features/games/config";
+import { parseConfig } from "@/features/games";
 
 const BUCKET = "signatures";
 
@@ -27,8 +27,11 @@ type Raw = Omit<PrizeRow, "prize" | "image"> & { prize_no: number | null; games:
 function toPrize(r: Raw): PrizeRow | null {
   if (r.prize_no === null) return null;
   const p = parseConfig("draw", r.games?.config)?.prizes[r.prize_no];
-  const { prize_no: _n, games: _g, ...rest } = r;
-  return { ...rest, prize: p?.name ?? `Prize ${r.prize_no + 1}`, image: p?.image ?? null };
+  return {
+    id: r.id, event_id: r.event_id, attendee_id: r.attendee_id, prize: p?.name ?? `Prize ${r.prize_no + 1}`, image: p?.image ?? null,
+    scanned_at: r.scanned_at, scanned_by: r.scanned_by, collected_at: r.collected_at, collected_by: r.collected_by,
+    signed_on: r.signed_on, signature_path: r.signature_path,
+  };
 }
 
 /**
@@ -94,4 +97,12 @@ export async function collectedCount(gameId: string): Promise<number> {
 export async function signatureBytes(path: string): Promise<Buffer | null> {
   const { data } = await serviceClient().storage.from(BUCKET).download(path);
   return data ? Buffer.from(await data.arrayBuffer()) : null;
+}
+
+/** Whether any draw in the event has a standing winner (D1047): the scanner's door list offers the prize counter only then. */
+export async function eventHasPrizes(eventId: string): Promise<boolean> {
+  const { count, error } = await serviceClient().from("draw_winners").select("id", { count: "exact", head: true })
+    .eq("event_id", eventId).eq("void", false).not("prize_no", "is", null);
+  if (error) throw error;
+  return (count ?? 0) > 0;
 }

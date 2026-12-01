@@ -1,4 +1,4 @@
-import { getAttendeeByToken } from "@/features/games/db";
+import { getAttendeeByToken } from "@/features/games";
 import { prizeFor, prizeStatus } from "@/features/redemption";
 import { isValidToken } from "@/lib/tokens";
 import { allow } from "@/lib/ratelimit";

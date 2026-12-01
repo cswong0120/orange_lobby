@@ -1,5 +1,5 @@
 "use server";
-import { getAttendeeByToken } from "@/features/games/db";
+import { getAttendeeByToken } from "@/features/games";
 import { isValidToken } from "@/lib/tokens";
 import { allow } from "@/lib/ratelimit";
 import { collect, prizeFor } from "./db";

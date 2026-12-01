@@ -7,6 +7,7 @@ import { nowInKL } from "@/lib/time";
 import { shortDate } from "@/lib/text";
 import { Scanner } from "./Scanner";
 import { loadDoorSurvey } from "./door-survey-form";
+import { eventHasPrizes, PrizeCounterLink } from "@/features/redemption";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -50,6 +51,8 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
     ?? (pick ? undefined : activeCheckpoint(ev.active_checkpoint_id, cps, today) ?? undefined);
   if (!active) {
     const grouped = checkpointsByDay(cps);
+    // D1047: the prize counter sits under the doors once a draw has a winner.
+    const prizes = await eventHasPrizes(ev.id);
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
         <header>
@@ -100,6 +103,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
             ))}
           </div>
         )}
+        {prizes && <PrizeCounterLink href={`/scan/${ev.id}/prizes`} />}
       </main>
     );
   }

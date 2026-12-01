@@ -1,0 +1,65 @@
+"use server";
+import { authorise } from "@/lib/scan-auth";
+import { extractToken } from "@/lib/scan";
+import { findByToken } from "@/lib/db/attendees";
+import { klDayTime } from "@/features/cancel";
+import { collect, getPrize, markScanned, prizeFor, type PrizeRow } from "./db";
+import { pngFromDataUrl } from "./status";
+
+export type CounterResult =
+  | { kind: "error"; message: string }
+  | { kind: "none"; name: string }
+  | { kind: "waiting" | "collected"; winnerId: string; name: string; prize: string; image: string | null; collectedAt?: string; collectedBy?: string | null; signedOn?: string | null };
+
+const NAME_MAX = 80;
+
+function staff(name: unknown): string | null {
+  const n = typeof name === "string" ? name.trim() : "";
+  return n && n.length <= NAME_MAX ? n : null;
+}
+
+function shown(p: PrizeRow, name: string): CounterResult {
+  if (!p.collected_at) return { kind: "waiting", winnerId: p.id, name, prize: p.prize, image: p.image };
+  return { kind: "collected", winnerId: p.id, name, prize: p.prize, image: p.image, collectedAt: klDayTime(p.collected_at), collectedBy: p.collected_by, signedOn: p.signed_on };
+}
+
+/**
+ * A badge scanned at the prize counter (D1047): who it is and what they won. An uncollected prize
+ * is marked scanned, which opens the sign dialog on the winner's phone for 10 minutes.
+ */
+export async function scanPrizeAction(eventId: string, scanned: string, staffName: string, crewToken?: string): Promise<CounterResult> {
+  const auth = await authorise(eventId, crewToken);
+  if ("error" in auth) return { kind: "error", message: auth.error };
+  const by = staff(staffName);
+  if (!by) return { kind: "error", message: "Enter your name first." };
+  const token = extractToken(scanned);
+  const a = token ? await findByToken(auth.ev.id, token) : null;
+  if (!a || a.cancelled_at) return { kind: "error", message: "This badge isn't on the list for this event." };
+  const p = await prizeFor(auth.ev.id, a.id);
+  if (!p) return { kind: "none", name: a.name };
+  if (!p.collected_at) await markScanned(p.id, by);
+  return shown(p, a.name);
+}
+
+/** The counter asks every 2 s whether the winner has signed on their phone (D1047). */
+export async function counterStatusAction(eventId: string, winnerId: string, name: string, crewToken?: string): Promise<CounterResult> {
+  const auth = await authorise(eventId, crewToken);
+  if ("error" in auth) return { kind: "error", message: auth.error };
+  const p = await getPrize(auth.ev.id, winnerId);
+  return p ? shown(p, name) : { kind: "error", message: "This prize is no longer on record. Check with the organiser." };
+}
+
+/** "Sign on this device instead" (D1047): the winner signs on the counter's phone. */
+export async function signAtCounterAction(eventId: string, winnerId: string, name: string, staffName: string, dataUrl: string, crewToken?: string): Promise<CounterResult> {
+  const auth = await authorise(eventId, crewToken);
+  if ("error" in auth) return { kind: "error", message: auth.error };
+  const by = staff(staffName);
+  const png = pngFromDataUrl(dataUrl);
+  if (!by || !png) return { kind: "error", message: "The signature didn't come through. Try again." };
+  const p = await getPrize(auth.ev.id, winnerId);
+  if (!p) return { kind: "error", message: "This prize is no longer on record. Check with the organiser." };
+  if (!p.collected_at) await collect(p.id, by, "counter", png);
+  // Re-read either way: a phone signature landing first is still a collection.
+  const after = await getPrize(auth.ev.id, winnerId);
+  return after ? shown(after, name) : { kind: "error", message: "This prize is no longer on record." };
+}
