@@ -234,7 +234,8 @@ export async function redrawAction(token: string, expected: number, attendeeId: 
   // card_pick landed first): voidPendingCard only touches a row still pending (card_no and
   // prize_no both null), so a landed pick makes this a no-op rather than voiding their win.
   if (cards) await voidPendingCard(game.id, attendeeId);
-  else await voidWinner(game.id, attendeeId);
+  // D1047: a prize already collected at the counter stays theirs; nobody is redrawn for it.
+  else if (!(await voidWinner(game.id, attendeeId))) return fail("Already collected at the counter, so they can't be marked as not here.");
   forgetPool(game.id);
   // A card round has one participant at a time, so there is nobody else to keep.
   const keep = cards ? [] : spun.winnerIds.filter((id) => id !== attendeeId);

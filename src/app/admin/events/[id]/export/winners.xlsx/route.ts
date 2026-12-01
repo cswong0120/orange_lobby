@@ -3,6 +3,7 @@ import { eventFields } from "@/lib/attendee-fields";
 import { exportColumns } from "@/lib/export-columns";
 import { buildWinnersWorkbook, getGame, listWinners, winnerSheetRows } from "@/features/games";
 import { listAttendeesByIds } from "@/lib/db/attendees";
+import { signatureBytes } from "@/features/redemption";
 
 // One draw per file (`?game=`), linked from that draw's editor rather than the Exports page.
 // It carries the event's chosen export columns like every other export; Company is already a
@@ -16,7 +17,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const attendees = await listAttendeesByIds(ev.id, winners.map((w) => w.attendee_id));
   const columns = exportColumns(eventFields(ev.registration_questions, ev.attendee_fields), ev.export_fields, ["company"]);
   const rows = winnerSheetRows(game.config.prizes, winners, new Map(attendees.map((a) => [a.id, a])), columns);
-  const buf = await buildWinnersWorkbook(game.title, rows).xlsx.writeBuffer();
+  // D1048: each collected prize's signature, embedded in its row as the client's proof.
+  const signatures = await Promise.all(winners.map((w) => (w.signature_path && !w.void ? signatureBytes(w.signature_path) : null)));
+  const buf = await buildWinnersWorkbook(game.title, rows, signatures).xlsx.writeBuffer();
   return new Response(buf as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

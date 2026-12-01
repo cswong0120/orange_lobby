@@ -271,10 +271,13 @@ export async function voidPendingCard(gameId: string, attendeeId: string): Promi
   if (error) throw error;
 }
 
-/** "Not here" (D281): the winner stays on record, struck through, and may win again, but not this prize. */
+/**
+ * "Not here" (D281): the winner stays on record, struck through, and may win again, but not this
+ * prize. Never once the prize was collected at the counter (D1047): false, and nothing changes.
+ */
 export async function voidWinner(gameId: string, attendeeId: string): Promise<boolean> {
   const { data, error } = await serviceClient().from("draw_winners").update({ void: true })
-    .eq("game_id", gameId).eq("attendee_id", attendeeId).eq("void", false).select("id");
+    .eq("game_id", gameId).eq("attendee_id", attendeeId).eq("void", false).is("collected_at", null).select("id");
   if (error) throw error;
   return (data?.length ?? 0) > 0;
 }

@@ -15,6 +15,11 @@ export type WinnerRow = {
   run_id?: string | null;
   /** The card picked in a card round, numbered from 1 (D317). */
   card_no?: number | null;
+  /** Prize collection at the counter (0145, D1042-D1048); absent on rows read before it. */
+  collected_at?: string | null;
+  collected_by?: string | null;
+  signed_on?: "phone" | "counter" | null;
+  signature_path?: string | null;
 };
 
 /**

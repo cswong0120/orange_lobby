@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireEventAccess } from "@/lib/access";
 import { rotateDisplayToken, rotateHostToken } from "@/lib/db/events";
+import { collectedCount } from "@/features/redemption";
 import { createGame, deleteGame, getGame, listGames, resetDraw, updateGame, GAME_KIND_LABELS, gameMediaUrls, isGameKind, parseConfig, type Game, configFromForm, backgroundFromForm } from "@/features/games";
 import { listCheckpoints } from "@/lib/db/checkpoints";
 import { acceptImage, acceptVideo, isEventMediaFor, isGameVideoFor, mediaPathInEvent, type ImageKind } from "@/lib/storage";
@@ -25,6 +26,8 @@ export async function createGameAction(eventId: string, kind: string, form: Form
 
 export async function deleteGameAction(eventId: string, gameId: string) {
   const { ev } = await requireEventAccess(eventId);
+  // D1047: deleting a draw deletes its winners (on delete cascade), signed handovers included.
+  if (await collectedCount(gameId) > 0) redirect(flashPath(gamesPath(ev.id), "Already collected at the counter: prizes from this draw have been signed for, so it can't be deleted.", "error"));
   await deleteGame(gameId, ev.id);
   revalidatePath(gamesPath(ev.id));
   redirect(flashPath(gamesPath(ev.id), "Game deleted."));
@@ -192,8 +195,11 @@ export async function resetDrawAction(eventId: string, gameId: string) {
   const game = await getGame(gameId, ev.id);
   if (!game || game.kind !== "draw") redirect(flashPath(gamesPath(ev.id), "That draw no longer exists.", "error"));
   await requireFeature(ev.id, featureForGameKind(game.kind), gamesPath(ev.id));
-  await resetDraw(game.id);
   const path = `${gamesPath(ev.id)}/${game.id}`;
+  // D1047: a reset deletes the winners, and with them the client's signed proof of handover.
+  const collected = await collectedCount(game.id);
+  if (collected > 0) redirect(flashPath(path, `Already collected at the counter: ${collected} prize${collected === 1 ? " has" : "s have"} been signed for, so this draw can't be reset.`, "error"));
+  await resetDraw(game.id);
   revalidatePath(path);
   redirect(flashPath(path, "Draw reset. Everyone it picked is back in the pool."));
 }
