@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { describeCameraError, type CameraProblem } from "@/lib/scan";
 import { createWedgeReader } from "@/lib/wedge";
 import { t } from "@/features/language/client";
-import { counterStatusAction, scanPrizeAction, signAtCounterAction, type CounterResult } from "./counter-actions";
+import { counterStatusAction, pickPrizeAction, scanPrizeAction, searchPrizesAction, signAtCounterAction, type CounterResult, type PrizeHit } from "./counter-actions";
 import { SignDialog } from "./SignDialog";
 import { SCAN_TTL_MS } from "./status";
 
@@ -50,6 +50,27 @@ export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: strin
     catch { setResult({ kind: "error", message: "That didn't reach the server. Check the connection and scan again." }); }
     finally { busyRef.current = false; setBusy(false); }
   }, [eventId, crewToken, staffName]);
+
+  // D1049: find a winner by name when there is no QR to scan (a flat phone).
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<PrizeHit[]>([]);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    let stale = false;
+    const id = setTimeout(async () => {
+      const found = await searchPrizesAction(eventId, term, crewToken).catch(() => []);
+      if (!stale) setHits(found);
+    }, 250);
+    return () => { stale = true; clearTimeout(id); };
+  }, [q, eventId, crewToken]);
+  const pick = async (h: PrizeHit) => {
+    if (!staffName || busyRef.current) return;
+    busyRef.current = true; setBusy(true); setQ(""); setHits([]);
+    try { setFresh(false); setResult(await pickPrizeAction(eventId, h.winnerId, h.name, staffName, crewToken)); }
+    catch { setResult({ kind: "error", message: "That didn't reach the server. Check the connection and try again." }); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
 
   const startCamera = useCallback(() => {
     let cancelled = false;
@@ -138,6 +159,28 @@ export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: strin
             <p className="text-sm text-background/70">{camera.problem.hint}</p>
             <Button type="button" variant="secondary" className="mt-2 h-11 px-4" onClick={() => { setCamera({ phase: "starting" }); startCamera(); }}>Retry camera</Button>
           </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="prize-search">No QR? Find the winner by name</Label>
+        <Input id="prize-search" type="search" value={q} autoComplete="off" placeholder="Type at least 2 letters"
+          onChange={(e) => { setQ(e.target.value); if (e.target.value.trim().length < 2) setHits([]); }} />
+        {q.trim().length >= 2 && (
+          <ul className="flex flex-col gap-1.5">
+            {hits.length === 0 && <li className="text-sm text-muted-foreground">No winner by that name.</li>}
+            {hits.map((h) => (
+              <li key={h.winnerId}>
+                <button type="button" onClick={() => void pick(h)}
+                  className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 text-left hover:bg-muted">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-bold">{h.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{h.prize}{h.collected ? " · already collected" : ""}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

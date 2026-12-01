@@ -3,7 +3,7 @@ import { authorise } from "@/lib/scan-auth";
 import { extractToken } from "@/lib/scan";
 import { findByToken } from "@/lib/db/attendees";
 import { klDayTime } from "@/features/cancel";
-import { collect, getPrize, markScanned, prizeFor, type PrizeRow } from "./db";
+import { collect, findPrizes, getPrize, markScanned, prizeFor, type PrizeRow } from "./db";
 import { pngFromDataUrl } from "./status";
 
 export type CounterResult =
@@ -37,8 +37,33 @@ export async function scanPrizeAction(eventId: string, scanned: string, staffNam
   if (!a || a.cancelled_at) return { kind: "error", message: "This badge isn't on the list for this event." };
   const p = await prizeFor(auth.ev.id, a.id);
   if (!p) return { kind: "none", name: a.name };
+  return opened(p, a.name, by);
+}
+
+/** Marks an uncollected prize scanned, opening the winner's sign box (D1043). */
+async function opened(p: PrizeRow, name: string, by: string): Promise<CounterResult> {
   if (!p.collected_at) await markScanned(p.id, by);
-  return shown(p.collected_at ? p : { ...p, scanned_at: new Date().toISOString() }, a.name);
+  return shown(p.collected_at ? p : { ...p, scanned_at: new Date().toISOString() }, name);
+}
+
+export type PrizeHit = { winnerId: string; name: string; prize: string; collected: boolean };
+
+/** The counter's name search (D1049): standing winners only. Two letters at least. */
+export async function searchPrizesAction(eventId: string, q: string, crewToken?: string): Promise<PrizeHit[]> {
+  const auth = await authorise(eventId, crewToken);
+  const term = typeof q === "string" ? q.trim().slice(0, 60) : "";
+  if ("error" in auth || term.length < 2) return [];
+  return (await findPrizes(auth.ev.id, term)).map(({ row, name }) => ({ winnerId: row.id, name, prize: row.prize, collected: !!row.collected_at }));
+}
+
+/** A winner picked from the name search: the same as scanning their badge (D1049). */
+export async function pickPrizeAction(eventId: string, winnerId: string, name: string, staffName: string, crewToken?: string): Promise<CounterResult> {
+  const auth = await authorise(eventId, crewToken);
+  if ("error" in auth) return { kind: "error", message: auth.error };
+  const by = staff(staffName);
+  if (!by) return { kind: "error", message: "Enter your name first." };
+  const p = await getPrize(auth.ev.id, winnerId);
+  return p ? opened(p, name, by) : { kind: "error", message: "This prize is no longer on record. Check with the organiser." };
 }
 
 /** The counter asks every 2 s whether the winner has signed on their phone (D1047). */

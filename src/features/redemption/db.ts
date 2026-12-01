@@ -106,3 +106,17 @@ export async function eventHasPrizes(eventId: string): Promise<boolean> {
   if (error) throw error;
   return (count ?? 0) > 0;
 }
+
+/**
+ * Standing winners whose name contains `q` (D1049), for the counter's name search: a winner whose
+ * phone is flat has no QR to show. At most 8, collected ones included so staff see "already collected".
+ */
+export async function findPrizes(eventId: string, q: string): Promise<{ row: PrizeRow; name: string }[]> {
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { data, error } = await serviceClient().from("draw_winners").select(`${COLUMNS}, attendees!inner(name, cancelled_at)`)
+    .eq("event_id", eventId).eq("void", false).not("prize_no", "is", null)
+    .is("attendees.cancelled_at", null).ilike("attendees.name", like).limit(8);
+  if (error) throw error;
+  return (data as unknown as (Raw & { attendees: { name: string } })[])
+    .flatMap((r) => { const row = toPrize(r); return row ? [{ row, name: r.attendees.name }] : []; });
+}
