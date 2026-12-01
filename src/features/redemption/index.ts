@@ -6,6 +6,6 @@
 export { prizeFor, getPrize, markScanned, collect, collectedCount, eventHasPrizes, signatureBytes, type PrizeRow } from "./db";
 export { PrizeCounter } from "./PrizeCounter";
 export { PrizeCounterLink } from "./PrizeCounterLink";
-export { prizeStatus, pngFromDataUrl, SCAN_TTL_MS, type PrizeStatus } from "./status";
+export { prizeStatus, watchState, pngFromDataUrl, SCAN_TTL_MS, type PrizeStatus } from "./status";
 export { PrizeBanner } from "./PrizeBanner";
 export { PrizeWatch } from "./PrizeWatch";

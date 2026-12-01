@@ -10,6 +10,12 @@ export function prizeStatus(row: { scanned_at: string | null; collected_at: stri
   return "won";
 }
 
+/** What a winner's phone starts from (D1043): the poll's first answer, taken at the request. */
+export function watchState(row: { scanned_at: string | null; collected_at: string | null }) {
+  const now = Date.now();
+  return { now, status: prizeStatus(row, now), scannedAt: row.scanned_at };
+}
+
 /** "data:image/png;base64,..." to bytes, or null if it is not a PNG of at most 200 KB (D1044). */
 export function pngFromDataUrl(dataUrl: unknown): Buffer | null {
   const prefix = "data:image/png;base64,";

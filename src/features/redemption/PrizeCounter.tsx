@@ -102,21 +102,16 @@ export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: strin
     return () => clearInterval(id);
   }, [eventId, crewToken, waitingId, waitingName]);
 
+  const saveName = () => { const n = draft.trim(); if (n) writeName(n); };
+
   if (!staffName) {
     return (
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const n = draft.trim();
-          if (!n) return;
-          writeName(n);
-        }}
-      >
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
         <Label htmlFor="staff-name">Your name</Label>
         <p className="text-sm text-muted-foreground">It goes on the client&rsquo;s record as the person who handed the prize over.</p>
         <Input id="staff-name" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={80} autoComplete="name" required />
-        <Button type="submit" className="h-11">Start scanning</Button>
+        {/* Saved on this device at once, no server call, so no working state. Enter submits the form too. */}
+        <Button type="button" className="h-11" onClick={saveName}>Start scanning</Button>
       </form>
     );
   }
