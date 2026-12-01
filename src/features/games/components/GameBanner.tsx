@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import type { PhoneState } from "../wire";
 import type { Phase } from "../phase";
 import { gameFont } from "../font";
@@ -21,6 +23,16 @@ export function GameBanner({ token, basePath, initial }: { token: string; basePa
   const { state } = usePoll<PhoneState>(`/api/play/${token}/state`, initial, every, true);
   const s = state.stage;
   const me = state.me;
+  const router = useRouter();
+  const wonAt = useRef<string | null>(null);
+  const won = me?.kind === "draw" ? me.won : null;
+  // D1045: a win just landed; re-render the page so the layout starts watching for the prize
+  // counter's scan and the home shows the lasting prize card. Once per prize.
+  useEffect(() => {
+    if (!won || wonAt.current === won) return;
+    wonAt.current = won;
+    router.refresh();
+  }, [won, router]);
   if (me?.kind === "draw" && (me.won || me.up)) {
     return (
       <div role="status" className={`${gameFont.variable} rounded-2xl bg-amber-400 p-4 text-center text-amber-950 shadow-lg`}>

@@ -9,7 +9,7 @@ import { pngFromDataUrl } from "./status";
 export type CounterResult =
   | { kind: "error"; message: string }
   | { kind: "none"; name: string }
-  | { kind: "waiting" | "collected"; winnerId: string; name: string; prize: string; image: string | null; collectedAt?: string; collectedBy?: string | null; signedOn?: string | null };
+  | { kind: "waiting" | "collected"; winnerId: string; name: string; prize: string; image: string | null; scannedAt?: string | null; collectedAt?: string; collectedBy?: string | null; signedOn?: string | null };
 
 const NAME_MAX = 80;
 
@@ -19,7 +19,7 @@ function staff(name: unknown): string | null {
 }
 
 function shown(p: PrizeRow, name: string): CounterResult {
-  if (!p.collected_at) return { kind: "waiting", winnerId: p.id, name, prize: p.prize, image: p.image };
+  if (!p.collected_at) return { kind: "waiting", winnerId: p.id, name, prize: p.prize, image: p.image, scannedAt: p.scanned_at };
   return { kind: "collected", winnerId: p.id, name, prize: p.prize, image: p.image, collectedAt: klDayTime(p.collected_at), collectedBy: p.collected_by, signedOn: p.signed_on };
 }
 
@@ -38,7 +38,7 @@ export async function scanPrizeAction(eventId: string, scanned: string, staffNam
   const p = await prizeFor(auth.ev.id, a.id);
   if (!p) return { kind: "none", name: a.name };
   if (!p.collected_at) await markScanned(p.id, by);
-  return shown(p, a.name);
+  return shown(p.collected_at ? p : { ...p, scanned_at: new Date().toISOString() }, a.name);
 }
 
 /** The counter asks every 2 s whether the winner has signed on their phone (D1047). */

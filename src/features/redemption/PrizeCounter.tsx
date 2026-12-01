@@ -10,6 +10,7 @@ import { createWedgeReader } from "@/lib/wedge";
 import { t } from "@/features/language/client";
 import { counterStatusAction, scanPrizeAction, signAtCounterAction, type CounterResult } from "./counter-actions";
 import { SignDialog } from "./SignDialog";
+import { SCAN_TTL_MS } from "./status";
 
 const NAME_KEY = "prize-counter-name";
 // The staff name lives in localStorage, read as Scanner.tsx reads its mode: no setState in an effect.
@@ -91,16 +92,20 @@ export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: strin
   // Waiting for the winner's phone: ask every 2 s until it is signed.
   const waitingId = result?.kind === "waiting" ? result.winnerId : null;
   const waitingName = result?.kind === "waiting" ? result.name : "";
+  const waitingSince = result?.kind === "waiting" ? result.scannedAt ?? null : null;
   useEffect(() => {
     if (!waitingId) return;
+    // The phone's sign box closes 10 minutes after the scan (D1043); stop waiting with it.
+    const left = waitingSince ? Date.parse(waitingSince) + SCAN_TTL_MS - Date.now() : SCAN_TTL_MS;
+    const expire = setTimeout(() => setResult({ kind: "error", message: "The sign box on their phone has closed after 10 minutes. Scan their QR again." }), Math.max(0, left));
     const id = setInterval(async () => {
       try {
         const next = await counterStatusAction(eventId, waitingId, waitingName, crewToken);
         if (next.kind !== "waiting") { setFresh(next.kind === "collected"); setResult(next); }
       } catch { /* next tick */ }
     }, 2000);
-    return () => clearInterval(id);
-  }, [eventId, crewToken, waitingId, waitingName]);
+    return () => { clearInterval(id); clearTimeout(expire); };
+  }, [eventId, crewToken, waitingId, waitingName, waitingSince]);
 
   const saveName = () => { const n = draft.trim(); if (n) writeName(n); };
 

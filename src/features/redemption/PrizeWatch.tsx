@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import { t, type Lang } from "@/features/language/client";
@@ -24,7 +24,10 @@ export function PrizeWatch({ token, name, prize, lang, initial }: { token: strin
 
   return (
     <>
-      {!done && state.status !== "collected" && <Poll token={token} initial={initial} onState={setState} />}
+      {!done && state.status !== "collected" && (
+        <Poll token={token} initial={initial} onRefused={() => setDone(true)}
+          onState={(s) => { setState(s); if (s.status === "collected") router.refresh(); }} />
+      )}
       <SignDialog
         open={open}
         onOpenChange={(o) => { if (!o) setDismissed(state.scannedAt); }}
@@ -41,8 +44,11 @@ export function PrizeWatch({ token, name, prize, lang, initial }: { token: strin
   );
 }
 
-function Poll({ token, initial, onState }: { token: string; initial: State; onState: (s: State) => void }) {
-  const { state } = usePoll<State>(`/api/prize/${token}/state`, initial, every, false);
-  useEffect(() => onState(state), [state, onState]);
+/** A 404 means the prize is gone (voided, or the attendee cancelled): stop asking. */
+function Poll({ token, initial, onState, onRefused }: { token: string; initial: State; onState: (s: State) => void; onRefused: () => void }) {
+  const { state } = usePoll<State>(`/api/prize/${token}/state`, initial, every, false, onRefused);
+  const report = useRef(onState);
+  useEffect(() => { report.current = onState; });
+  useEffect(() => report.current(state), [state]);
   return null;
 }

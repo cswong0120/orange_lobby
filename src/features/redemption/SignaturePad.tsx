@@ -9,6 +9,8 @@ import { useEffect, useRef } from "react";
 export function SignaturePad({ onChange, clearKey, label }: { onChange: (png: string | null) => void; clearKey: number; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
+  // A tap with no movement draws nothing and must not count as a signature.
+  const drew = useRef(false);
 
   useEffect(() => {
     const c = ref.current;
@@ -25,6 +27,7 @@ export function SignaturePad({ onChange, clearKey, label }: { onChange: (png: st
     g.lineCap = "round";
     g.lineJoin = "round";
     g.strokeStyle = "#111";
+    drew.current = false;
     onChange(null);
   }, [clearKey, onChange]);
 
@@ -39,18 +42,19 @@ export function SignaturePad({ onChange, clearKey, label }: { onChange: (png: st
       role="img"
       aria-label={label}
       className="h-44 w-full touch-none rounded-lg border border-input bg-white"
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); last.current = at(e); }}
+      onPointerDown={(e) => { if (!e.isPrimary) return; e.currentTarget.setPointerCapture(e.pointerId); last.current = at(e); drew.current = false; }}
       onPointerMove={(e) => {
         const g = e.currentTarget.getContext("2d");
-        if (!last.current || !g) return;
+        if (!e.isPrimary || !last.current || !g) return;
         const p = at(e);
         g.beginPath();
         g.moveTo(last.current.x, last.current.y);
         g.lineTo(p.x, p.y);
         g.stroke();
         last.current = p;
+        drew.current = true;
       }}
-      onPointerUp={(e) => { if (!last.current) return; last.current = null; onChange(e.currentTarget.toDataURL("image/png")); }}
+      onPointerUp={(e) => { if (!last.current) return; last.current = null; if (drew.current) onChange(e.currentTarget.toDataURL("image/png")); }}
       onPointerCancel={() => { last.current = null; }}
     />
   );
