@@ -313,6 +313,18 @@ export const en = {
   popup: {
     notNow: "Not now",
   },
+  // D1045: a lucky-draw winner's prize and its collection at the counter. The prize name is the organiser's, as typed.
+  prize: {
+    youWon: "You won!",
+    collectHint: "Show your QR at the registration counter to collect it.",
+    collected: (when: string) => `Collected ${when}`,
+    signTitle: "Confirm you got your prize",
+    received: (name: string, prize: string) => `I, ${name}, received ${prize}.`,
+    signHere: "Sign here",
+    clear: "Clear",
+    confirm: "Confirm",
+    failed: "That didn't go through. Ask the counter staff to sign on their phone instead.",
+  },
 };
 
 /** The dictionary's shape, with every string widened so the Malay can say something else. */

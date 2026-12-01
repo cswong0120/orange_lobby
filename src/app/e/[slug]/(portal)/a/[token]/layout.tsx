@@ -19,6 +19,7 @@ import { QueueCard, resolveTokenView } from "@/features/registration-queue";
 import { portalLang } from "@/features/language";
 import { PopupDialog, portalPopupFor } from "@/features/popups";
 import { LangProvider } from "@/features/language/client";
+import { prizeFor, prizeStatus, PrizeWatch } from "@/features/redemption";
 
 /**
  * Home-screen install (D227): this attendee's own manifest, so the icon opens their page, and
@@ -109,10 +110,12 @@ export default async function PersonalLayout({ children, params }: {
     );
   }
   // D752: a draft shows only Coming soon, so it has no popup to decide.
-  const [activities, hasInfo, lang, popup] = await Promise.all([
+  const [activities, hasInfo, lang, popup, prize] = await Promise.all([
     loadActivityNav(event, attendee), portalHasInfo(event.id, attendee.category), portalLang(event),
     event.status === "draft" ? null : portalPopupFor(event.id, attendee.id, attendee.category),
+    preview ? null : prizeFor(event.id, attendee.id),
   ]);
+  const now = Date.now();
   // D895: the popup's picture holds its space, so the button under it never jumps.
   const popupDims = popup?.image_url ? (await loadImageDims([popup.image_url]))[popup.image_url] : undefined;
   // D585: a draft shows only Coming soon, so the cancel link rides in under it. Built here on
@@ -152,6 +155,11 @@ export default async function PersonalLayout({ children, params }: {
           draft-event branch does not render children at all - nesting here would silently stop
           announcing anything for a draft event. `useSearchParams` needs a boundary it can
           suspend at; the toast stack itself is not tied to the URL and mounts outside it. */}
+      {/* D1045: here, not on the home, so the counter's scan opens the sign dialog on whatever page is open. */}
+      {prize && !prize.collected_at && (
+        <PrizeWatch token={token} name={attendee.name} prize={prize.prize} lang={lang}
+          initial={{ now, status: prizeStatus(prize, now), scannedAt: prize.scanned_at }} />
+      )}
       <Suspense fallback={null}><Flash /></Suspense>
       {/* D902: holds the page a Book or Submit came back with until its tick has drawn. Its own
           boundary, so a held render never touches Flash's. */}

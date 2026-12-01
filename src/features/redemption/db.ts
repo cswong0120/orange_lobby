@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { serviceClient } from "@/lib/supabase/service";
 import { parseConfig } from "@/features/games/config";
 
@@ -33,15 +34,16 @@ function toPrize(r: Raw): PrizeRow | null {
 /**
  * The attendee's standing win in this event, or null (D1042). Not voided and with a prize known:
  * a card round's turn has none until the card is picked. Draws already allow one standing win
- * per person per event (draw_spin), so the first row is the only one.
+ * per person per event (draw_spin), so the first row is the only one. Memoised per request:
+ * the layout and the home both ask.
  */
-export async function prizeFor(eventId: string, attendeeId: string): Promise<PrizeRow | null> {
+export const prizeFor = cache(async (eventId: string, attendeeId: string): Promise<PrizeRow | null> => {
   const { data, error } = await serviceClient().from("draw_winners").select(COLUMNS)
     .eq("event_id", eventId).eq("attendee_id", attendeeId).eq("void", false).not("prize_no", "is", null)
     .order("drawn_at").limit(1).maybeSingle();
   if (error) throw error;
   return data ? toPrize(data as unknown as Raw) : null;
-}
+});
 
 export async function getPrize(eventId: string, winnerId: string): Promise<PrizeRow | null> {
   const { data, error } = await serviceClient().from("draw_winners").select(COLUMNS)

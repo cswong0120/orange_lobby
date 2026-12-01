@@ -309,4 +309,15 @@ export const ms = {
   popup: {
     notNow: "Bukan sekarang",
   },
+  prize: {
+    youWon: "Tahniah, anda menang!",
+    collectHint: "Tunjukkan kod QR anda di kaunter pendaftaran untuk menuntutnya.",
+    collected: (when: string) => `Dituntut ${when}`,
+    signTitle: "Sahkan anda telah menerima hadiah",
+    received: (name: string, prize: string) => `Saya, ${name}, telah menerima ${prize}.`,
+    signHere: "Tandatangan di sini",
+    clear: "Padam",
+    confirm: "Sahkan",
+    failed: "Tidak berjaya. Minta kakitangan kaunter menandatangan di telefon mereka.",
+  },
 } satisfies Dict;
