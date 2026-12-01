@@ -89,6 +89,10 @@ Columns on `draw_winners` (one row = one prize won, already one standing win per
   already collected (when, by whom). "Sign on this device instead" opens the same signature
   dialog on the staff phone.
 
+- D1049 (added in the browser check, 2 Dec): "No QR? Find the winner by name" under the camera.
+  Standing winners only, 2+ letters, picking one is the same as scanning their badge. Without it a
+  winner with a flat phone could not be reached at all.
+
 ### Signature box
 
 Plain `<canvas>` with pointer events, no new dependency; exported as PNG; Confirm disabled until
