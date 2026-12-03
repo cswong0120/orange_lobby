@@ -88,6 +88,9 @@ export type HostState = DisplayState & {
   fields: { key: string; label: string }[];
   /** The running race's grouping, for "Run again". */
   grouping: { by: string; key?: string; label?: string } | null;
+  /** The event's LED background presets (D1052), and the one behind the game on stage (null: its own). */
+  ledBackgrounds: string[];
+  stageBackground: string | null;
   hostDraw: {
     progress: PrizeProgress[];
     /** Shown to the host as soon as the draw is made (D281). */

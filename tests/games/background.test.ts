@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  backgroundFromForm, backgroundOf, CHROMA_GREEN, confettiColours, DEFAULT_BACKGROUND,
+  backgroundFromForm, backgroundOf, CHROMA_GREEN, confettiColours, DEFAULT_BACKGROUND, ledBackgroundsOf, MAX_LED_BACKGROUNDS, readLedBackground,
 } from "@/features/games/background";
 import { backgroundSchema } from "@/features/games/background-schema";
 
@@ -55,5 +55,30 @@ describe("backgroundFromForm (D300)", () => {
   });
   it("an unknown kind is refused", () => {
     expect(backgroundFromForm("disco", { image: null, video: null, ours }).ok).toBe(false);
+  });
+});
+
+describe("LED background presets (D1052)", () => {
+  const own = { kind: "image" as const, url: "https://x.test/own.webp" };
+  it("puts the host's preset in front of the game's own background", () => {
+    expect(backgroundOf({ config: { background: own, led_background: "https://x.test/p.webp" } })).toEqual({ kind: "image", url: "https://x.test/p.webp" });
+  });
+  it("shows the game's own background without one, and Theme with no game", () => {
+    expect(backgroundOf({ config: { background: own, led_background: null } })).toEqual(own);
+    expect(backgroundOf({ config: { background: own } })).toEqual(own);
+    expect(backgroundOf(null)).toEqual(DEFAULT_BACKGROUND);
+  });
+  it("reads a stored preset tolerantly", () => {
+    expect(readLedBackground("https://x.test/p.webp")).toBe("https://x.test/p.webp");
+    expect(readLedBackground(undefined)).toBeNull();
+    expect(readLedBackground("http://x.test/p.webp")).toBeNull();
+    expect(readLedBackground({ url: "https://x.test/p.webp" })).toBeNull();
+    expect(readLedBackground(`https://x.test/${"a".repeat(2000)}`)).toBeNull();
+  });
+  it("lists an event's presets, none before the column exists", () => {
+    expect(ledBackgroundsOf({})).toEqual([]);
+    expect(ledBackgroundsOf({ led_backgrounds: null })).toEqual([]);
+    expect(ledBackgroundsOf({ led_backgrounds: ["https://a", "", 3, "https://b"] })).toEqual(["https://a", "https://b"]);
+    expect(ledBackgroundsOf({ led_backgrounds: Array.from({ length: 30 }, (_, i) => `https://x/${i}`) })).toHaveLength(MAX_LED_BACKGROUNDS);
   });
 });

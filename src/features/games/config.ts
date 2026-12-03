@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { backgroundSchema } from "./background-schema";
 import { readMarquee } from "./marquee";
+import { readLedBackground } from "./background";
 
 /**
  * The games an event can run on its LED (D250). Keys may be added but never removed, or
@@ -15,9 +16,13 @@ export const GAME_KIND_LABELS: Record<GameKind, string> = {
   draw: "Lucky draw",
 };
 
+// The preset the host put behind this game from the console (D1052); none when missing, never fails to read.
+const ledBackground = z.unknown().optional().transform(readLedBackground);
+
 export const raceConfigSchema = z.object({
   duration_s: z.number().int().min(10).max(60).default(20),
   background: backgroundSchema,
+  led_background: ledBackground,
 });
 
 const questionSchema = z
@@ -32,6 +37,7 @@ export const survivalConfigSchema = z.object({
   answer_s: z.number().int().min(5).max(30).default(10),
   questions: z.array(questionSchema).max(50).default([]),
   background: backgroundSchema,
+  led_background: ledBackground,
 });
 
 const prizeSchema = z.object({
@@ -76,6 +82,7 @@ export const drawConfigSchema = z.object({
   // The marquee look (D1051), set from the host console; off when missing, never fails to read.
   marquee: z.unknown().optional().transform(readMarquee),
   background: backgroundSchema,
+  led_background: ledBackground,
 });
 
 /**

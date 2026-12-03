@@ -59,6 +59,21 @@ export async function setDrawMarquee(id: string, eventId: string, marquee: Marqu
   if (failed) throw failed;
 }
 
+/** The preset the host put behind a game (D1052), or null for its own background. Only that key changes. */
+export async function setGameLedBackground(id: string, eventId: string, url: string | null): Promise<void> {
+  const db = serviceClient();
+  const { data, error } = await db.from("games").select("config").eq("id", id).eq("event_id", eventId).single();
+  if (error) throw error;
+  const { error: failed } = await db.from("games").update({ config: { ...(data.config as object), led_background: url } }).eq("id", id).eq("event_id", eventId);
+  if (failed) throw failed;
+}
+
+/** An event's LED background presets (D1052), in the order the host console shows them. */
+export async function setEventLedBackgrounds(eventId: string, urls: string[]): Promise<void> {
+  const { error } = await serviceClient().from("events").update({ led_backgrounds: urls }).eq("id", eventId);
+  if (error) throw error;
+}
+
 /** Deletes a game and its runs and winners (cascade). A stage showing it reads as idle (D258). */
 export async function deleteGame(id: string, eventId: string): Promise<boolean> {
   const { data, error } = await serviceClient().from("games").delete().eq("id", id).eq("event_id", eventId).select("id");

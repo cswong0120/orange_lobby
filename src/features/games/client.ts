@@ -24,6 +24,7 @@ export { LinkRefused } from "./components/LinkRefused";
 
 // The admin editors.
 export { BackgroundPicker } from "./admin/BackgroundPicker";
+export { LedBackgroundsCard } from "./admin/LedBackgroundsCard";
 export { DrawFormatFields } from "./admin/DrawFormatFields";
 export { NewGameMenu, type NewGameKind } from "./admin/NewGameMenu";
 export { PrizesEditor } from "./admin/PrizesEditor";

@@ -2,7 +2,11 @@
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
 
-/** Keeps the demand-rendered canvas drawing at `fps` while `active` (D294); idle otherwise. */
+/**
+ * Keeps the demand-rendered canvas drawing at `fps` while `active` (D294); idle otherwise. When the loop
+ * stops (or its scene unmounts) it asks for one last frame, so a scene that leaves, such as Theme when the
+ * host switches to a picture (D1052), does not stay frozen on the canvas.
+ */
 export function useAnimating(active: boolean, fps = 60) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -11,9 +15,9 @@ export function useAnimating(active: boolean, fps = 60) {
       let raf = 0;
       const loop = () => { invalidate(); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
-      return () => cancelAnimationFrame(raf);
+      return () => { cancelAnimationFrame(raf); invalidate(); };
     }
     const id = setInterval(() => invalidate(), 1000 / fps);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); invalidate(); };
   }, [active, fps, invalidate]);
 }

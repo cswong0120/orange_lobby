@@ -6,7 +6,7 @@ import { laneLabel, lobbyLanes, progressOf, standings, topTapper } from "./race"
 import { answerSplit, inGoingInto, outAt, stillIn } from "./survival";
 import { absentFor, checkedInBy, eligiblePool, nextPrize, poolBeforeDraw, prizeProgress, standingWinners, type CheckinRow, type WinnerRow } from "./draw";
 import { mosaicSurvivors, seededOrder } from "./mosaic";
-import { backgroundOf } from "./background";
+import { backgroundOf, ledBackgroundsOf } from "./background";
 import { cardsLeft, cardsView } from "./cards";
 import { tagsFor, type Tag } from "./names";
 import { createMemo } from "./memo";
@@ -254,5 +254,7 @@ export async function hostState(event: Event, now: number): Promise<HostState> {
     fields: eventFields(event.registration_questions, event.attendee_fields).map((f) => ({ key: f.key, label: f.label })),
     grouping: run ? run.grouping : null,
     hostDraw,
+    ledBackgrounds: ledBackgroundsOf(event),
+    stageBackground: game && stage.game_id === game.id ? game.config.led_background : null,
   };
 }

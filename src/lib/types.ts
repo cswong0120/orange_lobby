@@ -37,6 +37,8 @@ export type RegistrationQuestion = {
 export type Event = {
   id: string;
   org_id: string;
+  /** LED background presets (D1052), in order. Optional: read through `ledBackgroundsOf`. */
+  led_backgrounds?: string[] | null;
   slug: string;
   name: string;
   status: EventStatus;

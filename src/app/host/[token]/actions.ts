@@ -1,6 +1,6 @@
 "use server";
 import type { Event } from "@/lib/types";
-import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, secureRandom, forgetGame, readMarquee, setDrawMarquee, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
+import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, secureRandom, forgetGame, readMarquee, setDrawMarquee, setGameLedBackground, ledBackgroundsOf, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
 import { eventFields } from "@/lib/attendee-fields";
 import { isValidToken } from "@/lib/tokens";
 import { allow } from "@/lib/ratelimit";
@@ -212,6 +212,20 @@ export async function pickCardAction(token: string, expected: number, cardNo: nu
  * The marquee look of the slot or card round on stage (D1051): on or off, and where its machines
  * sit. Not a stage move, so no version check; read again here, as it comes from the browser.
  */
+/**
+ * Puts one of the event's preset pictures behind the game on stage, or its own background again with
+ * null (D1052). Not a stage move, so no version check. The picture must be one of this event's presets.
+ */
+export async function setLedBackgroundAction(token: string, url: string | null): Promise<HostResult> {
+  const b = await load(token);
+  if ("ok" in b) return b;
+  if (!b.game || b.stage.game_id !== b.game.id) return fail("Open a game first, then pick its background.");
+  if (url !== null && !ledBackgroundsOf(b.event).includes(url)) return fail("That picture is not in this event's backgrounds any more.");
+  await setGameLedBackground(b.game.id, b.event.id, url);
+  forgetGame(b.game.id);
+  return { ok: true };
+}
+
 export async function saveMarqueeAction(token: string, raw: unknown): Promise<HostResult> {
   const b = await load(token);
   if ("ok" in b) return b;

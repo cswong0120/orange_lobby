@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireEventAccess } from "@/lib/access";
-import { listGames, GAME_KIND_LABELS, gameSummary, type GameKind, type NewGameKind, NewGameMenu } from "@/features/games";
+import { listGames, GAME_KIND_LABELS, gameSummary, type GameKind, type NewGameKind, NewGameMenu, LedBackgroundsCard, ledBackgroundsOf } from "@/features/games";
 import { appBaseUrl, displayLink, hostLink } from "@/lib/links";
 import { crewLinkLastDay } from "@/lib/crew";
 import { shortDate } from "@/lib/text";
@@ -131,6 +131,8 @@ export default async function Games({ params }: { params: Promise<{ id: string }
           )}
         </CardContent>
       </Card>
+
+      {kinds.length > 0 && <LedBackgroundsCard eventId={ev.id} initial={ledBackgroundsOf(ev)} />}
 
       {kinds.length > 0 && <div className="grid gap-4 md:grid-cols-2">
         <Card>

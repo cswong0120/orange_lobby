@@ -23,14 +23,14 @@ describe("packQuestions", () => {
 
 describe("configFromForm", () => {
   it("reads a race", () => {
-    expect(configFromForm("tap_race", form([["duration_s", "30"]]))).toEqual({ ok: true, config: { duration_s: 30, background: THEME } });
+    expect(configFromForm("tap_race", form([["duration_s", "30"]]))).toEqual({ ok: true, config: { duration_s: 30, background: THEME, led_background: null } });
   });
   it("explains a race that is too short", () => {
     expect(configFromForm("tap_race", form([["duration_s", "3"]]))).toEqual({ ok: false, error: "A race runs for 10 to 60 seconds." });
   });
   it("reads last one standing", () => {
     const r = configFromForm("survival", form([["answer_s", "12"], ["questions", JSON.stringify([{ text: "Q", options: ["A", "B"], correct: 1 }])]]));
-    expect(r).toEqual({ ok: true, config: { answer_s: 12, questions: [{ text: "Q", options: ["A", "B"], correct: 1 }], background: THEME } });
+    expect(r).toEqual({ ok: true, config: { answer_s: 12, questions: [{ text: "Q", options: ["A", "B"], correct: 1 }], background: THEME, led_background: null } });
   });
   it("names the question that is wrong", () => {
     const r = configFromForm("survival", form([["answer_s", "10"], ["questions", JSON.stringify([
@@ -52,7 +52,7 @@ describe("configFromForm", () => {
       ok: true,
       config: {
         checkpoint_id: CP, exclude_categories: ["Crew", "Management"], prizes: [{ name: "iPad", quantity: 1, image: null }],
-        format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
+        format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
       },
     });
   });

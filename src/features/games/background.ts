@@ -11,9 +11,27 @@ export const DEFAULT_BACKGROUND: Background = { kind: "theme", url: null };
 /** Broadcast chroma green, for the AV team to key out (D299). */
 export const CHROMA_GREEN = "#00B140";
 
-/** The background of the game on stage; Theme when nothing is on (the idle screen, D298). */
-export function backgroundOf(game: { config: { background?: Background } } | null): Background {
+/**
+ * The background of the game on stage; Theme when nothing is on (the idle screen, D298). A preset the
+ * host picked on the console (D1052) stands in front of the game's own, until they pick Default again.
+ */
+export function backgroundOf(game: { config: { background?: Background; led_background?: string | null } } | null): Background {
+  if (game?.config.led_background) return { kind: "image", url: game.config.led_background };
   return game?.config.background ?? DEFAULT_BACKGROUND;
+}
+
+/** Most presets an event keeps (D1052): enough for a show's segments, few enough to tap through on a phone. */
+export const MAX_LED_BACKGROUNDS = 24;
+
+/** An event's LED background presets (D1052), in order; none before the column exists or when unset. */
+export function ledBackgroundsOf(event: { led_backgrounds?: unknown }): string[] {
+  const list = Array.isArray(event.led_backgrounds) ? event.led_backgrounds : [];
+  return list.filter((u): u is string => typeof u === "string" && u.length > 0).slice(0, MAX_LED_BACKGROUNDS);
+}
+
+/** A stored `led_background`: an https URL, or none. Never fails, so a bad value can't take a game off the LED. */
+export function readLedBackground(raw: unknown): string | null {
+  return typeof raw === "string" && raw.length <= 2000 && raw.startsWith("https://") ? raw : null;
 }
 
 const CONFETTI = ["#F97316", "#FACC15", "#22C55E", "#3B82F6", "#EC4899"];

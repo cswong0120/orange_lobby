@@ -13,15 +13,15 @@ const THEME = { kind: "theme", url: null };
 
 describe("defaultConfig", () => {
   it("starts a race at 20 seconds", () => {
-    expect(defaultConfig("tap_race")).toEqual({ duration_s: 20, background: THEME });
+    expect(defaultConfig("tap_race")).toEqual({ duration_s: 20, background: THEME, led_background: null });
   });
   it("starts last one standing with no questions and 10 s answers", () => {
-    expect(defaultConfig("survival")).toEqual({ answer_s: 10, questions: [], background: THEME });
+    expect(defaultConfig("survival")).toEqual({ answer_s: 10, questions: [], background: THEME, led_background: null });
   });
   it("starts a draw with no checkpoint, no exclusions, no prizes and no card back", () => {
     expect(defaultConfig("draw")).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
     });
   });
 });
@@ -38,10 +38,10 @@ describe("parseConfig", () => {
   });
   it("trims text and keeps a valid question", () => {
     expect(parseConfig("survival", { questions: [{ text: " Q ", options: [" A", "B "], correct: 1 }] }))
-      .toEqual({ answer_s: 10, questions: [{ text: "Q", options: ["A", "B"], correct: 1 }], background: THEME });
+      .toEqual({ answer_s: 10, questions: [{ text: "Q", options: ["A", "B"], correct: 1 }], background: THEME, led_background: null });
   });
   it("drops keys it does not know, so an older app still reads a newer row", () => {
-    expect(parseConfig("tap_race", { duration_s: 30, sound: true })).toEqual({ duration_s: 30, background: THEME });
+    expect(parseConfig("tap_race", { duration_s: 30, sound: true })).toEqual({ duration_s: 30, background: THEME, led_background: null });
   });
   it("reads a null config as the defaults", () => {
     expect(parseConfig("draw", null)).toEqual(defaultConfig("draw"));
@@ -56,13 +56,13 @@ describe("hydrateGame", () => {
     expect(hydrateGame(row("tap_race", { duration_s: "fast" }))).toBeNull();
   });
   it("reads a good row", () => {
-    expect(hydrateGame(row("tap_race", { duration_s: 15 }))?.config).toEqual({ duration_s: 15, background: THEME });
+    expect(hydrateGame(row("tap_race", { duration_s: 15 }))?.config).toEqual({ duration_s: 15, background: THEME, led_background: null });
   });
   it("reads a draw whose stored checkpoint is not an id as having none, rather than dropping it", () => {
     const g = hydrateGame(row("draw", { checkpoint_id: "cp1", prizes: [{ name: "iPad", quantity: 1 }] }));
     expect(g?.config).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [{ name: "iPad", quantity: 1, image: null }],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
     });
   });
   it("keeps a draw's checkpoint id", () => {
@@ -166,5 +166,15 @@ describe("gameMediaUrls (games polish fix round 2, D323)", () => {
   it("has nothing for a draw with a Theme background, no prize pictures and no card back", () => {
     const g = hydrateGame(row("draw", { prizes: [{ name: "iPad", quantity: 1 }] }))!;
     expect(gameMediaUrls(g)).toEqual([]);
+  });
+});
+
+describe("led_background (D1052)", () => {
+  it("keeps a stored preset on every kind, and never fails over a bad one", () => {
+    const url = "https://x.test/p.webp";
+    expect(parseConfig("tap_race", { led_background: url })).toMatchObject({ led_background: url });
+    expect(parseConfig("survival", { led_background: url })).toMatchObject({ led_background: url });
+    expect(parseConfig("draw", { led_background: url })).toMatchObject({ led_background: url });
+    expect(parseConfig("draw", { led_background: 42 })).toMatchObject({ led_background: null });
   });
 });

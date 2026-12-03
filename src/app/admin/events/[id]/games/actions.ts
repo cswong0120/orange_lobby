@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { requireEventAccess } from "@/lib/access";
 import { rotateDisplayToken, rotateHostToken } from "@/lib/db/events";
 import { collectedCount } from "@/features/redemption";
-import { createGame, deleteGame, getGame, listGames, resetDraw, updateGame, GAME_KIND_LABELS, gameMediaUrls, isGameKind, parseConfig, type Game, configFromForm, backgroundFromForm } from "@/features/games";
+import { createGame, deleteGame, getGame, listGames, resetDraw, updateGame, GAME_KIND_LABELS, gameMediaUrls, isGameKind, parseConfig, type Game, configFromForm, backgroundFromForm, ledBackgroundsOf, MAX_LED_BACKGROUNDS, setEventLedBackgrounds } from "@/features/games";
 import { listCheckpoints } from "@/lib/db/checkpoints";
 import { acceptImage, acceptVideo, isEventMediaFor, isGameVideoFor, mediaPathInEvent, type ImageKind } from "@/lib/storage";
 import { createMediaUpload, deleteEventImage, nextImage } from "@/lib/db/media";
-import { eventFeatures, featureForGameKind, has, notPartOf, requireFeature } from "@/features/catalogue";
+import { eventFeatures, featureForGameKind, gameKindsFor, has, notPartOf, requireFeature } from "@/features/catalogue";
 import { flashPath } from "@/lib/flash";
 
 const gamesPath = (eventId: string) => `/admin/events/${eventId}/games`;
@@ -108,8 +108,8 @@ export async function updateGameAction(eventId: string, gameId: string, form: Fo
   // below: `typedConfig`'s own `background` is only a placeholder (configFromForm never reads
   // the background_kind/_image/_video fields — backgroundFromForm does, above), so the real one
   // is spliced in here too, same as the write.
-  // The marquee look is set on the host console, not this form (D1051): a save keeps it.
-  const newConfig = { ...typedConfig, background: bg.background, ...(game.kind === "draw" ? { marquee: game.config.marquee } : {}) };
+  // The marquee look (D1051) and the preset behind the game (D1052) are set on the host console, not this form: a save keeps them.
+  const newConfig = { ...typedConfig, background: bg.background, led_background: game.config.led_background, ...(game.kind === "draw" ? { marquee: game.config.marquee } : {}) };
   const oldUrls = gameMediaUrls(game);
   const newUrls = new Set(gameMediaUrls({ ...game, config: newConfig } as Game));
   const staleMedia = oldUrls.filter((u) => !newUrls.has(u));
@@ -203,4 +203,57 @@ export async function resetDrawAction(eventId: string, gameId: string) {
   await resetDraw(game.id);
   revalidatePath(path);
   redirect(flashPath(path, "Draw reset. Everyone it picked is back in the pool."));
+}
+
+type LedResult = { ok: true } | { ok: false; error: string };
+
+/** Whether this event runs games on the LED at all, which LED background presets are for (D1052). */
+async function hasStageGames(eventId: string) {
+  return gameKindsFor(await eventFeatures(eventId)).length > 0;
+}
+
+/**
+ * Mints the signed URL one LED background preset uploads to (D1052), after checking the file is an image we
+ * take. The browser uploads straight to Storage, then saves the new list with saveLedBackgroundsAction.
+ */
+export async function ledBackgroundUploadAction(
+  eventId: string, type: string, size: number,
+): Promise<{ ok: true; path: string; token: string; url: string } | { ok: false; error: string }> {
+  const { ev } = await requireEventAccess(eventId);
+  if (!(await hasStageGames(ev.id))) return { ok: false, error: "This event has no games on the LED." };
+  if (ledBackgroundsOf(ev).length >= MAX_LED_BACKGROUNDS) return { ok: false, error: `Up to ${MAX_LED_BACKGROUNDS} backgrounds. Remove one first.` };
+  let ext: string;
+  try {
+    ext = acceptImage({ type: String(type), size: Number(size) });
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+  try {
+    return { ok: true, ...(await createMediaUpload({ orgId: ev.org_id, eventId: ev.id, kind: "game-background", ext })) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * Saves the event's LED background presets in this order (D1052): after an upload, a removal or a move.
+ * Every URL must be a game background WE minted for THIS event. A removed picture's file is kept: a game
+ * may still have it on stage, and it costs little.
+ */
+export async function saveLedBackgroundsAction(eventId: string, urls: string[]): Promise<LedResult> {
+  const { ev } = await requireEventAccess(eventId);
+  if (!(await hasStageGames(ev.id))) return { ok: false, error: "This event has no games on the LED." };
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const list = Array.isArray(urls) ? [...new Set(urls.map(String))] : [];
+  if (list.length > MAX_LED_BACKGROUNDS) return { ok: false, error: `Up to ${MAX_LED_BACKGROUNDS} backgrounds.` };
+  if (list.some((u) => !isEventMediaFor(u, supabaseUrl, ev.org_id, ev.id, ["game-background"]))) {
+    return { ok: false, error: "That picture was not uploaded here. Upload it again." };
+  }
+  try {
+    await setEventLedBackgrounds(ev.id, list);
+  } catch {
+    return { ok: false, error: "Could not save the backgrounds. Try again." };
+  }
+  revalidatePath(gamesPath(ev.id));
+  return { ok: true };
 }
