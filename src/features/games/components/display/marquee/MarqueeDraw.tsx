@@ -213,8 +213,6 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const heading = s.game?.title || null;
   const prize = isCards ? null : d.prize;
   const done = isCards && s.phase === "draw_ready" && d.cards && cardsLeft === 0;
-  const turnedCard = slots.find((c) => c.no === d.cards?.picked);
-  const turnedBy = d.cards?.participant ?? (turnedCard?.winner ? { name: turnedCard.winner, company: null } : null);
   return (
     <div ref={root} className={`${css.stage} ${keyed ? css.keyed : ""} ${pictured ? css.pictured : ""} font-game`} style={{ "--dim": m.dim / 100 } as React.CSSProperties}>
       <div aria-hidden className={css.veil} ref={veil} />
@@ -233,15 +231,8 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
           )}
           {done && <p className={css.done}>All cards dealt 🎉</p>}
           {deck && (
-            <Deck slots={slots} picked={s.phase === "draw_card_reveal" ? d.cards?.picked ?? null : null} frame={m.frame} cardBack={d.cardBack}
+            <Deck slots={slots} picked={s.phase === "draw_card_reveal" ? d.cards?.picked ?? null : null} frame={m.frame} cardBack={d.cardBack} cardFace={d.cardFace}
               synth={synth} ambient={ambient} veil={veil} spot={spot} flash={flash} toCanvas={toCanvas} />
-          )}
-          {s.phase === "draw_card_reveal" && turnedBy && (
-            // The winner under their card, rising in as it turns.
-            <p className={css.cardWinner} key={s.key} style={{ animationDelay: `${(0.35 + 0.9 + TENSE_S) * 1000}ms` }}>
-              {turnedBy.name}
-              {turnedBy.company && <span>{turnedBy.company}</span>}
-            </p>
           )}
           {machine && (
             <div className={`${css.machines} ${css[m.frame]}`} ref={grid}
@@ -293,8 +284,8 @@ type Refs = {
  * hangs there, trembling harder as the light gathers into it and it twice nearly turns; then a flash, and it flips
  * to show its prize while the others fade back. A taken card leaves the table; the one being turned stays.
  */
-function Deck({ slots, picked, frame, cardBack, synth, ...fx }: Refs & {
-  slots: CardView[]; picked: number | null; frame: string; cardBack: string | null; synth: Synth;
+function Deck({ slots, picked, frame, cardBack, cardFace, synth, ...fx }: Refs & {
+  slots: CardView[]; picked: number | null; frame: string; cardBack: string | null; cardFace: string | null; synth: Synth;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const cards = slots.filter((c) => !c.taken || c.no === picked);
@@ -360,7 +351,8 @@ function Deck({ slots, picked, frame, cardBack, synth, ...fx }: Refs & {
     const tl = flip();
     return () => {
       tl?.kill();
-      gsap.to([fx.veil.current, fx.spot.current], { opacity: 0, duration: 0.6 });
+      // The stage may be gone already (host left the draw mid-reveal); its layers then are null.
+      gsap.to([fx.veil.current, fx.spot.current].filter(Boolean), { opacity: 0, duration: 0.6 });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per picked card; the refs are stable
   }, [picked]);
@@ -380,7 +372,8 @@ function Deck({ slots, picked, frame, cardBack, synth, ...fx }: Refs & {
               ) : <CardFrame no={c.no} />}
             </span>
             <span className={css.front}>
-              <CardFrame />
+              {/* eslint-disable-next-line @next/next/no-img-element -- an organiser upload; see IdleScreen */}
+              {cardFace ? <img alt="" className={css.art} src={cardFace} /> : <CardFrame />}
               {turned?.no === c.no && c.prize && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element -- an organiser upload; see IdleScreen */}

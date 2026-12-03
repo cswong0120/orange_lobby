@@ -47,6 +47,8 @@ export type DisplayDraw = {
   mosaic: { people: Person[]; survivorIds: string[]; round: number; rounds: number } | null;
   /** The game's card back (D317, D323), whichever format is running. */
   cardBack: string | null;
+  /** Its face behind the prize (marquee only). */
+  cardFace: string | null;
   /** The marquee look and its layout (D1051); only a slot or card round uses it. */
   marquee: Marquee;
   /** Card round (D317). */

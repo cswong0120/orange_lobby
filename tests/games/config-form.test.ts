@@ -52,7 +52,7 @@ describe("configFromForm", () => {
       ok: true,
       config: {
         checkpoint_id: CP, exclude_categories: ["Crew", "Management"], prizes: [{ name: "iPad", quantity: 1, image: null }],
-        format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
+        format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
       },
     });
   });

@@ -79,6 +79,8 @@ export const drawConfigSchema = z.object({
   rounds: z.number().int().min(2).max(8).default(4),
   // A card round's back (D317 polish): same tolerant reading as a prize's image.
   card_back: z.string().max(2000).nullable().catch(null),
+  // Its face, behind the prize; only the marquee look shows it. Uploaded as a "card-back" image.
+  card_face: z.string().max(2000).nullable().catch(null),
   // The marquee look (D1051), set from the host console; off when missing, never fails to read.
   marquee: z.unknown().optional().transform(readMarquee),
   background: backgroundSchema,
@@ -148,7 +150,7 @@ export function hydrateGame(row: unknown): Game | null {
  */
 export function gameMediaUrls(game: Game): string[] {
   const urls: (string | null)[] = [game.config.background.url];
-  if (game.kind === "draw") urls.push(...game.config.prizes.map((p) => p.image), game.config.card_back);
+  if (game.kind === "draw") urls.push(...game.config.prizes.map((p) => p.image), game.config.card_back, game.config.card_face);
   return urls.filter((u): u is string => !!u);
 }
 

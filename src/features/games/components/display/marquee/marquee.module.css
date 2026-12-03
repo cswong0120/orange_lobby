@@ -181,27 +181,6 @@
 .keyed .veil, .keyed .ambient, .keyed .spot, .keyed .flash { display: none; }
 .pictured .veil { display: none; }
 
-/* The winner's name under the turned card, in the space below it (the card grows to 60% of the height, centred at 47%). */
-.stage > .cardWinner {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 40px;
-  z-index: 5;
-  margin: 0;
-  padding: 0 80px;
-  overflow: hidden;
-  text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 96px;
-  line-height: 1.05;
-  color: #fff;
-  text-shadow: 0 4px 24px rgb(0 0 0 / 0.6), 0 0 40px rgb(255 214 110 / 0.45);
-  animation: winner-in 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-.cardWinner span { display: block; margin-top: 6px; font-size: 40px; opacity: 0.8; }
-@keyframes winner-in { from { opacity: 0; transform: translateY(40px) scale(0.85); } }
 
 .done { font-size: 96px; }
 
@@ -252,6 +231,7 @@
 }
 .front > :not(.art) { position: relative; }
 .front img { width: 100%; height: 100%; object-fit: contain; }
+.front > img.art { object-fit: cover; }
 .front strong { font-size: 0.24em; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .gift { width: 50%; height: auto; color: #d9b25f; }
 

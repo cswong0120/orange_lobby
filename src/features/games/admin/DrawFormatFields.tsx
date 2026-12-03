@@ -30,8 +30,8 @@ const HELP: Record<DrawFormat, string> = {
  * and switching back was supposed to leave untouched — along with losing a just-uploaded one
  * that never got the chance to be saved.
  */
-export function DrawFormatFields({ format, spinS, rounds, eventId, gameId, cardBack }: {
-  format: DrawFormat; spinS: number; rounds: number; eventId: string; gameId: string; cardBack: string | null;
+export function DrawFormatFields({ format, spinS, rounds, eventId, gameId, cardBack, cardFace }: {
+  format: DrawFormat; spinS: number; rounds: number; eventId: string; gameId: string; cardBack: string | null; cardFace: string | null;
 }) {
   const [f, setF] = useState(format);
   return (
@@ -62,7 +62,11 @@ export function DrawFormatFields({ format, spinS, rounds, eventId, gameId, cardB
       </fieldset>
       <div className={`flex flex-col gap-1.5 ${f === "cards" ? "" : "hidden"}`}>
         <span className="text-sm font-bold">Card back image</span>
-        <CardBackField eventId={eventId} gameId={gameId} current={cardBack} />
+        <CardBackField eventId={eventId} gameId={gameId} current={cardBack} name="card_back" hint="Fills the back of every card. The card number shows on top." />
+      </div>
+      <div className={`flex flex-col gap-1.5 ${f === "cards" ? "" : "hidden"}`}>
+        <span className="text-sm font-bold">Card front image</span>
+        <CardBackField eventId={eventId} gameId={gameId} current={cardFace} name="card_face" hint="Behind the prize when a card turns. Marquee look only." />
       </div>
     </>
   );
@@ -73,7 +77,7 @@ export function DrawFormatFields({ format, spinS, rounds, eventId, gameId, cardB
  * the bucket with a signed URL the server mints after checking its type and size — the same
  * shape as BackgroundPicker's VideoField. Save keeps the URL it landed at.
  */
-function CardBackField({ eventId, gameId, current }: { eventId: string; gameId: string; current: string | null }) {
+function CardBackField({ eventId, gameId, current, name, hint }: { eventId: string; gameId: string; current: string | null; name: string; hint: string }) {
   const [url, setUrl] = useState(current);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +110,7 @@ function CardBackField({ eventId, gameId, current }: { eventId: string; gameId: 
 
   return (
     <div className="flex flex-col gap-2">
-      <input type="hidden" name="card_back" value={url ?? ""} />
+      <input type="hidden" name={name} value={url ?? ""} />
       {url && (
         <div className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -119,7 +123,7 @@ function CardBackField({ eventId, gameId, current }: { eventId: string; gameId: 
       )}
       <input ref={input} type="file" accept={IMAGE_ACCEPT} disabled={uploading} onChange={(e) => void choose(e.target.files?.[0])} className="text-sm" />
       <p className="text-xs text-muted-foreground">
-        {uploading ? "Uploading… keep this page open." : "Fills the back of every card. The card number shows on top."}
+        {uploading ? "Uploading… keep this page open." : hint}
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>

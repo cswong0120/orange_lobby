@@ -21,7 +21,7 @@ describe("defaultConfig", () => {
   it("starts a draw with no checkpoint, no exclusions, no prizes and no card back", () => {
     expect(defaultConfig("draw")).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
     });
   });
 });
@@ -62,7 +62,7 @@ describe("hydrateGame", () => {
     const g = hydrateGame(row("draw", { checkpoint_id: "cp1", prizes: [{ name: "iPad", quantity: 1 }] }));
     expect(g?.config).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [{ name: "iPad", quantity: 1, image: null }],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
     });
   });
   it("keeps a draw's checkpoint id", () => {

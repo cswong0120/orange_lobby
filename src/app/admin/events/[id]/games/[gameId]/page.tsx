@@ -102,7 +102,7 @@ export default async function GameEditor({ params }: { params: Promise<{ id: str
                   <PrizesEditor initial={game.config.prizes} eventId={ev.id} gameId={game.id} />
                 </div>
                 <DrawFormatFields format={game.config.format} spinS={game.config.spin_s} rounds={game.config.rounds}
-                  eventId={ev.id} gameId={game.id} cardBack={game.config.card_back} />
+                  eventId={ev.id} gameId={game.id} cardBack={game.config.card_back} cardFace={game.config.card_face} />
               </>
             )}
             <BackgroundPicker eventId={ev.id} gameId={game.id} current={game.config.background} />

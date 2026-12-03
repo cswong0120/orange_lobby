@@ -216,6 +216,7 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
       }
       : null,
     cardBack: game.config.card_back,
+    cardFace: game.config.card_face,
     marquee: game.config.marquee,
     cards: format === "cards" && stage.run_id
       ? {

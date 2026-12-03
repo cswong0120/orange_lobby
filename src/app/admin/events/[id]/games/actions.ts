@@ -68,9 +68,9 @@ export async function updateGameAction(eventId: string, gameId: string, form: Fo
     // it must name an image WE minted for THIS event, of the right kind — never merely some
     // object that happens to sit in the shared bucket, the same rule backgroundFromForm's
     // `ours` check applies to the background video below.
-    const cfg = parsed.config as { prizes: { image: string | null }[]; card_back: string | null };
+    const cfg = parsed.config as { prizes: { image: string | null }[]; card_back: string | null; card_face: string | null };
     const badImage = cfg.prizes.some((p) => p.image && !isEventMediaFor(p.image, supabaseUrl, ev.org_id, ev.id, ["game-prize"]));
-    const badCardBack = cfg.card_back && !isEventMediaFor(cfg.card_back, supabaseUrl, ev.org_id, ev.id, ["game-card-back"]);
+    const badCardBack = [cfg.card_back, cfg.card_face].some((u) => u && !isEventMediaFor(u, supabaseUrl, ev.org_id, ev.id, ["game-card-back"]));
     if (badImage || badCardBack) redirect(flashPath(path, "That picture was not uploaded here. Upload it again.", "error"));
   }
   // The LED background (D297, D300). An image uploads with this save; a video was already
