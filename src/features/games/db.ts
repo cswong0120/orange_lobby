@@ -299,6 +299,13 @@ export async function voidPendingCard(gameId: string, attendeeId: string): Promi
   if (error) throw error;
 }
 
+/** End game mid-batch (D1055): everyone drawn who has not picked yet, not only the one on stage. */
+export async function voidPendingCards(gameId: string): Promise<void> {
+  const { error } = await serviceClient().from("draw_winners").update({ void: true })
+    .eq("game_id", gameId).eq("void", false).is("card_no", null).is("prize_no", null);
+  if (error) throw error;
+}
+
 /**
  * "Not here" (D281): the winner stays on record, struck through, and may win again, but not this
  * prize. Never once the prize was collected at the counter (D1047): false, and nothing changes.

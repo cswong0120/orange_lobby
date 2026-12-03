@@ -58,7 +58,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const cardsLeft = slots.filter((c) => !c.taken).length;
   const deck = isCards && (s.phase === "draw_card_pick" || s.phase === "draw_card_reveal");
   const machine = !deck && (s.phase !== "draw_reveal" || holding) && !(isCards && s.phase === "draw_ready" && d.cards && cardsLeft === 0);
-  const count = s.phase === "draw_spinning" ? Math.max(1, d.targets?.length ?? 1) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
+  const count = s.phase === "draw_spinning" || s.phase === "draw_card_landed" ? Math.max(1, d.targets?.length ?? 1) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
   // A card round's waiting reel shows "?" on every face; every other reel turns through names.
   const waiting = isCards && s.phase === "draw_ready";
 

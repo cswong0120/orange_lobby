@@ -101,6 +101,8 @@ export type HostState = DisplayState & {
     format: DrawFormat;
     /** Card round: cards not yet taken in this run. Null for the other formats. */
     cardsLeft: number | null;
+    /** Card round: drawn this run and still to pick, in turn order; the first is on stage (D1055). */
+    waiting: { id: string; name: string; company: string }[];
     /** Fields the marquee reels may show under a name (D1051). */
     detailFields: { key: string; label: string }[];
   } | null;

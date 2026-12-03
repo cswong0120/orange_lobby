@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import type { HostState } from "../wire";
 import { canReveal, type Phase, type StageRow } from "../phase";
 import { DRAW_FORMAT_LABELS, GAME_KIND_LABELS } from "../config";
-import { cardsLeftLabel } from "../cards";
+import { CARD_BATCH, cardsLeftLabel } from "../cards";
 import { HOST_INTERVAL } from "../poll";
 import { MAX_LANES } from "../race";
 import { isOver } from "../survival";
@@ -219,19 +219,17 @@ export function HostConsole({ token, initial }: { token: string; initial: HostSt
           </>
         )}
         {s.phase === "draw_card_landed" && state.draw?.cards && (
-          <CardLanded name={state.draw.cards.participant?.name ?? null} pending={pending} armed={armed}
-            participantId={state.hostDraw?.spinWinners[0]?.id ?? null}
+          <CardLanded people={state.hostDraw?.waiting ?? []} pending={pending} armed={armed}
             onShow={() => run(() => showCardsAction(token, v))}
             onAway={(id) => confirmTwice(`redraw:${id}`, () => redrawAction(token, v, id))} />
         )}
         {s.phase === "draw_card_pick" && state.draw?.cards && (
-          <CardPicker cards={state.draw.cards} pending={pending} armed={armed}
-            participantId={state.hostDraw?.spinWinners[0]?.id ?? null}
+          <CardPicker cards={state.draw.cards} waiting={state.hostDraw?.waiting ?? []} pending={pending} armed={armed}
             onPick={(no) => run(() => pickCardAction(token, v, no))}
             onAway={(id) => confirmTwice(`redraw:${id}`, () => redrawAction(token, v, id))} />
         )}
         {s.phase === "draw_card_reveal" && state.draw?.cards && (
-          <CardRevealed cards={state.draw.cards} cardsLeft={state.hostDraw?.cardsLeft ?? 0} pending={pending}
+          <CardRevealed cards={state.draw.cards} cardsLeft={state.hostDraw?.cardsLeft ?? 0} next={state.hostDraw?.waiting[0]?.name ?? null} pending={pending}
             onNext={() => run(() => presentAction(token, v))} />
         )}
       </section>
@@ -274,9 +272,18 @@ function DrawButtons({ state, pending, onDraw }: { state: HostState; pending: bo
   const format = state.hostDraw?.format ?? "slot";
   if (format === "cards") {
     const left = state.hostDraw?.cardsLeft ?? 0;
-    return left > 0
-      ? <Button className={big} disabled={pending} onClick={() => onDraw("one")}>Spin for the next participant</Button>
-      : <p className="text-sm font-bold">All cards have been dealt.</p>;
+    if (left === 0) return <p className="text-sm font-bold">All cards have been dealt.</p>;
+    return (
+      <>
+        <Button className={big} disabled={pending} onClick={() => onDraw("one")}>Spin for the next participant</Button>
+        {/* D1055: up to five come up together and pick one by one. */}
+        {left > 1 && (
+          <Button className={big} variant="outline" disabled={pending} onClick={() => onDraw("all")}>
+            Draw {Math.min(CARD_BATCH, left)} at once — they pick one by one
+          </Button>
+        )}
+      </>
+    );
   }
   const next = state.hostDraw?.progress.find((p) => p.remaining > 0);
   if (!next) return <p className="text-sm font-bold">Every prize has been drawn.</p>;
@@ -299,9 +306,11 @@ function DrawButtons({ state, pending, onDraw }: { state: HostState; pending: bo
  * (the host spins from there). After the last card, the same press finishes the round, and the LED
  * shows "All cards dealt".
  */
-function CardRevealed({ cards, cardsLeft, pending, onNext }: {
+function CardRevealed({ cards, cardsLeft, next, pending, onNext }: {
   cards: NonNullable<NonNullable<HostState["draw"]>["cards"]>;
   cardsLeft: number;
+  /** The next of a batch, who goes straight to the cards (D1055). */
+  next: string | null;
   pending: boolean;
   onNext: () => void;
 }) {
@@ -310,7 +319,7 @@ function CardRevealed({ cards, cardsLeft, pending, onNext }: {
     <>
       <p className="text-center text-lg font-bold">Card {c?.no}: {c?.prize} — {cards.participant?.name}</p>
       <Button className={big} disabled={pending} onClick={onNext}>
-        {cardsLeft > 0 ? "Next participant" : "Finish — all cards dealt"}
+        {next ? `Next: ${next} picks` : cardsLeft > 0 ? "Next participant" : "Finish — all cards dealt"}
       </Button>
     </>
   );
@@ -320,23 +329,33 @@ function CardRevealed({ cards, cardsLeft, pending, onNext }: {
  * A card round's reel has landed: the participant comes up while their name stays on the LED, and
  * the host shows the cards when they are ready. "Not here" sends them away first (D318).
  */
-function CardLanded({ name, pending, armed, participantId, onShow, onAway }: {
-  name: string | null;
+function CardLanded({ people, pending, armed, onShow, onAway }: {
+  /** In the order they pick (D1055); usually one. */
+  people: { id: string; name: string; company: string }[];
   pending: boolean;
   armed: string | null;
-  participantId: string | null;
   onShow: () => void;
   onAway: (id: string) => void;
 }) {
   return (
     <>
-      <p className="text-sm">On stage: <b>{name ?? "—"}</b></p>
-      <Button className={big} disabled={pending} onClick={onShow}>Show the cards</Button>
-      {participantId && (
-        <Button variant="outline" disabled={pending} onClick={() => onAway(participantId)}>
-          {armed === `redraw:${participantId}` ? "Tap again" : "Not here — draw someone else"}
-        </Button>
-      )}
+      <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+        {people.length > 1 ? "Called up — they pick in this order" : "On stage"}
+      </p>
+      <ol className="flex flex-col gap-2">
+        {people.map((p, i) => (
+          <li key={p.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
+            {people.length > 1 && <span className="w-5 font-bold tabular-nums">{i + 1}</span>}
+            <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="text-xs text-muted-foreground">{p.company}</span></span>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => onAway(p.id)}>
+              {armed === `redraw:${p.id}` ? "Tap again" : "Not here"}
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <Button className={big} disabled={pending || people.length === 0} onClick={onShow}>
+        {people.length > 1 ? `Show the cards — ${people[0].name} picks first` : "Show the cards"}
+      </Button>
     </>
   );
 }
@@ -345,18 +364,21 @@ function CardLanded({ name, pending, armed, participantId, onShow, onAway }: {
  * The card round's pick (D317): the participant calls a number, the host taps it, then confirms.
  * Taken cards are greyed. "Not here" sends the participant away before a card is chosen (D318).
  */
-function CardPicker({ cards, pending, armed, participantId, onPick, onAway }: {
+function CardPicker({ cards, waiting, pending, armed, onPick, onAway }: {
   cards: NonNullable<NonNullable<HostState["draw"]>["cards"]>;
+  /** Still to pick, in turn order: the first is on stage (D1055). */
+  waiting: { id: string; name: string }[];
   pending: boolean;
   armed: string | null;
-  participantId: string | null;
   onPick: (no: number) => void;
   onAway: (id: string) => void;
 }) {
   const [chosen, setChosen] = useState<number | null>(null);
+  const participantId = waiting[0]?.id ?? null;
   return (
     <>
-      <p className="text-sm">On stage: <b>{cards.participant?.name ?? "—"}</b></p>
+      <p className="text-sm">Picking now: <b>{waiting[0]?.name ?? "—"}</b></p>
+      {waiting.length > 1 && <p className="text-xs text-muted-foreground">Then: {waiting.slice(1).map((w) => w.name).join(", ")}</p>}
       <div className="grid grid-cols-5 gap-2">
         {cards.slots.map((c) => (
           <button key={c.no} type="button" disabled={c.taken || pending} onClick={() => setChosen(c.no)} aria-pressed={chosen === c.no}

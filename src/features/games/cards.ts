@@ -58,6 +58,17 @@ export function cardsView(deck: number[], winners: WinnerRow[], runId: string, p
   });
 }
 
+/** How many a card round draws with "Draw … at once" (D1055): they come up together and pick one by one. */
+export const CARD_BATCH = 5;
+
+/**
+ * A card round's people drawn this run who have not picked a card yet, in the order drawn (listWinners' order):
+ * the order they pick in (D1055). Usually one; a batch while it works through.
+ */
+export function waitingToPick(winners: WinnerRow[], runId: string): string[] {
+  return winners.filter((w) => !w.void && w.run_id === runId && w.card_no === null && w.prize_no === null).map((w) => w.attendee_id);
+}
+
 export function cardsLeft(deck: number[], winners: WinnerRow[], runId: string): number {
   return Math.max(0, deck.length - takenCards(winners, runId).size);
 }

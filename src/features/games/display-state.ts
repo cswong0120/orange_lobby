@@ -7,7 +7,7 @@ import { answerSplit, inGoingInto, outAt, stillIn } from "./survival";
 import { absentFor, checkedInBy, eligiblePool, nextPrize, poolBeforeDraw, prizeProgress, standingWinners, type CheckinRow, type WinnerRow } from "./draw";
 import { mosaicSurvivors, seededOrder } from "./mosaic";
 import { backgroundOf, ledBackgroundsOf } from "./background";
-import { cardsLeft, cardsView } from "./cards";
+import { cardsLeft, cardsView, waitingToPick } from "./cards";
 import { tagsFor, type Tag } from "./names";
 import { createMemo } from "./memo";
 import { publicStage } from "./views";
@@ -187,7 +187,10 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
 
   const run = format === "cards" && stage.run_id ? await runFor(stage.run_id, event.id) : null;
   const landed = stage.phase === "draw_card_landed";
-  const onStage = spun && (landed || stage.phase === "draw_card_pick" || stage.phase === "draw_card_reveal") ? spun.winnerIds[0] : null;
+  // A card round's people in the order they pick (D1055): reels left to right, and the first is on stage.
+  const turns = format === "cards" && stage.run_id ? waitingToPick(winners, stage.run_id) : [];
+  const byTurn = (ids: string[]) => (format === "cards" ? [...ids].sort((a, b) => turns.indexOf(a) - turns.indexOf(b)) : ids);
+  const onStage = spun && (landed || stage.phase === "draw_card_pick" || stage.phase === "draw_card_reveal") ? byTurn(spun.winnerIds)[0] : null;
 
   return {
     format,
@@ -199,8 +202,8 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     // A card round's landed reel keeps showing its participant, public by then.
     // A slot draw that keeps its winners on the machines (D1053) gets them all again in the reveal, public by then,
     // so a reloaded screen or a "Not here" redraw still shows every winner on a reel.
-    targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map(winnerOnReel)
-      : landed && spun ? spun.winnerIds.slice(0, 1).map(winnerOnReel)
+    targets: stage.phase === "draw_spinning" && spun ? byTurn(spun.newIds).map(winnerOnReel)
+      : landed && spun ? byTurn(spun.winnerIds).map(winnerOnReel)
       : stage.phase === "draw_reveal" && spun && format === "slot" && game.config.marquee.on && game.config.marquee.hold
         ? spun.winnerIds.map(winnerOnReel) : null,
     spinMs: extra.spinMs,
@@ -247,6 +250,7 @@ export async function hostState(event: Event, now: number): Promise<HostState> {
       checkpointSet: game.config.checkpoint_id !== null,
       format: game.config.format,
       cardsLeft: run && stage.run_id ? cardsLeft(run.deck ?? [], winners, stage.run_id) : null,
+      waiting: run && stage.run_id ? waitingToPick(winners, stage.run_id).map((id) => ({ id, ...card(roster.get(id)) })) : [],
       detailFields: detailFields(event),
     };
   }

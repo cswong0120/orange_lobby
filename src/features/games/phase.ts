@@ -298,6 +298,18 @@ export function showCardsWrite(s: StageRow, now: number): StageWrite {
 }
 
 /**
+ * A card round's turn for the people still to pick (D1055): straight back to the cards when `shown` (the next of a
+ * batch, after a flip), or their landed reels (a "Not here" with no one left to draw in their place).
+ */
+export function cardTurnWrite(s: StageRow, winnerIds: string[], shown: boolean, now: number): StageWrite {
+  return {
+    ...keep(s), phase: "draw_spinning",
+    phase_data: { cards: true, cards_shown: shown, prize_no: null, winner_ids: winnerIds, new_ids: [] },
+    phase_ends_at: new Date(now - 1000).toISOString(),
+  };
+}
+
+/**
  * Next round of a mosaic draw (D315). Round 0 is the full pool; each press shows the next
  * round, up to and including the last (round === rounds), where only the winners stand. The
  * press after the last round reveals the winners.

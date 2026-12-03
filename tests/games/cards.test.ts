@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsLeft, cardsLeftLabel, cardsView, dealDeck, secureRandom, WAITING_FACE } from "@/features/games/cards";
+import { cardsLeft, cardsLeftLabel, cardsView, dealDeck, secureRandom, WAITING_FACE, waitingToPick } from "@/features/games/cards";
 import type { PrizeProgress, WinnerRow } from "@/features/games/draw";
 
 const progress = (quantities: number[], given: number[] = []): PrizeProgress[] =>
@@ -71,5 +71,12 @@ describe("card round wording and the waiting reel", () => {
   });
   it("shows only a question mark on the waiting reel's face, never a name", () => {
     expect(WAITING_FACE.label).toBe("?");
+  });
+});
+
+describe("waitingToPick (D1055)", () => {
+  it("lists this run's drawn people with no card yet, in draw order, leaving out picked, voided and other runs", () => {
+    const rows = [win("a", 3, 1), win("b", null, null), win("c", null, null, "r1", true), win("d", null, null, "r0"), win("e", null, null)];
+    expect(waitingToPick(rows, "r1")).toEqual(["b", "e"]);
   });
 });
