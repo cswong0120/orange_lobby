@@ -6,6 +6,8 @@ import { MAX_REELS, reelLayout } from "../../layout";
 import { useServerNow } from "../usePoll";
 import { Frame } from "./Frame";
 import { MosaicDraw } from "./MosaicDraw";
+import { MarqueeDraw } from "./marquee/MarqueeDraw";
+import { usesMarquee } from "../../marquee";
 import { JointWinners, WinnerCard } from "./WinnerCard";
 
 /**
@@ -13,7 +15,7 @@ import { JointWinners, WinnerCard } from "./WinnerCard";
  * frames round the reels, the wheel's caption, the mosaic, the card round's reel window, and the
  * winner cards.
  */
-export function DrawScreen({ state, offset }: { state: DisplayState; offset: number; synth?: Synth }) {
+export function DrawScreen({ state, offset, synth }: { state: DisplayState; offset: number; synth: Synth }) {
   const s = state.stage;
   const d = state.draw!;
   // Cascade (more winners than reels) and the wheel's landed-name overlay are the only things
@@ -26,6 +28,10 @@ export function DrawScreen({ state, offset }: { state: DisplayState; offset: num
   const now = useServerNow(offset, 100, cascading || wheelSpinning);
 
   if (s.phase === "draw_rounds" && d.mosaic) return <MosaicDraw prize={d.prize} mosaic={d.mosaic} seed={s.key} />;
+
+  // The marquee look (D1051) draws everything itself, but for a spin with more winners than reels, which cascades
+  // as below whatever the look.
+  if (usesMarquee(d) && !cascading) return <MarqueeDraw state={state} offset={offset} synth={synth} />;
 
   // A card round (D317): the reel waits, spins and stays on the participant, all in the ReelFrames
   // window with no text (the landed reel names them); then the card grid, text-free as well. The

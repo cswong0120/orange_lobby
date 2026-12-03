@@ -1,6 +1,7 @@
 import type { DisplayDraw, DisplayState, Person } from "./wire";
 import type { Phase } from "./phase";
 import { DEFAULT_BACKGROUND } from "./background";
+import { MARQUEE_DEFAULT } from "./marquee";
 import { tag } from "./names";
 
 const NAMES = [
@@ -25,7 +26,7 @@ export function testStep(i: number, event: DisplayState["event"], at: number): {
   });
   const draw = (over: Partial<DisplayDraw>): DisplayDraw => ({
     format: "slot", prize: "Grand prize", prizeImage: null, pool: PEOPLE.length, sample: PEOPLE, targets: null, spinMs: null,
-    quick: false, wheel: null, mosaic: null, cardBack: null, cards: null, winners: null, ...over,
+    quick: false, wheel: null, mosaic: null, cardBack: null, marquee: MARQUEE_DEFAULT, cards: null, winners: null, ...over,
   });
   const base = { now: at, event, look: DEFAULT_BACKGROUND, race: null, survival: null };
   if (n === 0) return { holdMs: 7000, state: { ...base, stage: stage("draw_spinning", at + 5000), draw: draw({ targets: [PEOPLE[0]], spinMs: 5000 }) } };

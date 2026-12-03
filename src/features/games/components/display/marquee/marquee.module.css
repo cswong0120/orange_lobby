@@ -1,0 +1,232 @@
+/* The marquee look of a slot or card-round draw (D1051), from thecohub's lucky draw: one marquee slot machine per
+   winner, the room's light show, and gold-on-black cards. Laid out on the LED's 1920×1080 canvas. */
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 40px 32px;
+  overflow: hidden;
+  color: #fff;
+}
+/* An image background is darkened as much as the host chose (none at first). */
+.stage::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / var(--dim, 0)); }
+.stage > * { position: relative; }
+
+.head { text-align: center; max-width: 1760px; }
+.title { margin: 0; font-size: 96px; letter-spacing: 0.02em; line-height: 0.95; text-transform: uppercase; text-shadow: 0 2px 18px rgb(0 0 0 / 0.3); }
+.prize {
+  display: inline-block;
+  max-width: 1600px;
+  margin: 24px 0 0;
+  padding: 0.4em 1.1em;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(12px);
+  font-size: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prize:first-child { margin-top: 0; }
+
+/* The frame presets: the cabinet, its bulbs, the housing round the reel, and the lever's metal and knob. */
+.classic {
+  --cab: linear-gradient(#ff3d3d, #e00010 55%, #c4000e);
+  --bulb-a: #fffbe6; --bulb-b: #ffd24a; --bulb-c: #d99a00; --glow: rgb(255 205 70 / 0.85);
+  --housing: #1b1b1b;
+  --metal-a: #ffeaa6; --metal-b: #d4a017; --metal-c: #9c7200;
+  --ball-a: #ff8a8a; --ball-b: #e00010; --ball-c: #8f0009;
+}
+.gold {
+  --cab: linear-gradient(#ffe9a0, #d4a017 55%, #9c7200);
+  --bulb-a: #ffffff; --bulb-b: #fff1cc; --bulb-c: #e3c272; --glow: rgb(255 244 214 / 0.95);
+  --housing: #1b1b1b;
+  --metal-a: #ffffff; --metal-b: #c9ced6; --metal-c: #7d8590;
+  --ball-a: #ff8a8a; --ball-b: #e00010; --ball-c: #8f0009;
+}
+.chrome {
+  --cab: linear-gradient(#f6f8fa, #c3c9d1 50%, #8b939e);
+  --bulb-a: #ffffff; --bulb-b: #dff0ff; --bulb-c: #8fc3ee; --glow: rgb(170 215 255 / 0.95);
+  --housing: #15181c;
+  --metal-a: #ffffff; --metal-b: #c9ced6; --metal-c: #7d8590;
+  --ball-a: #7fb2ff; --ball-b: #0047bb; --ball-c: #002a70;
+}
+.noir {
+  --cab: linear-gradient(#333, #161616 55%, #050505);
+  --bulb-a: #fffbe6; --bulb-b: #ffd24a; --bulb-c: #d99a00; --glow: rgb(255 205 70 / 0.85);
+  --housing: #000;
+  --metal-a: #ffeaa6; --metal-b: #d4a017; --metal-c: #9c7200;
+  --ball-a: #ffeaa6; --ball-b: #d4a017; --ball-c: #9c7200;
+}
+.neon {
+  --cab: linear-gradient(#24124a, #120a2c 55%, #0a0618);
+  --cab-glow: 0 0 0 calc(var(--u, 1) * 2px) #22e4ff, 0 0 calc(var(--u, 1) * 30px) rgb(34 228 255 / 0.55);
+  --bulb-a: #ffffff; --bulb-b: #ff6ad5; --bulb-c: #c8149a; --glow: rgb(255 70 205 / 0.95);
+  --housing: #07040f;
+  --metal-a: #ffffff; --metal-b: #c9ced6; --metal-c: #7d8590;
+  --ball-a: #b8f6ff; --ball-b: #22e4ff; --ball-c: #0a8aa0;
+}
+
+/* The machines, in rows; a short last row sits in the middle. */
+.machines { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); max-width: 1840px; }
+
+/* One machine. The lever is drawn in ems, so the rig's font size scales it to the cabinet; the top margin keeps
+   the knob, which stands above the cabinet, off the title and the row above. */
+.rig { position: relative; margin: 5.5em 3.75em 0 0; font-size: var(--lever-em); }
+.cab {
+  --dur: 0.9s;
+  position: relative;
+  width: var(--cab-w);
+  padding: calc(var(--u) * 15px);
+  border-radius: calc(var(--u) * 20px);
+  background: var(--cab);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35), inset 0 -6px 0 rgb(0 0 0 / 0.18), 0 34px 60px -26px rgb(0 0 0 / 0.6), var(--cab-glow, 0 0 #0000);
+}
+.fast { --dur: 0.3s; }
+.bulbs { position: absolute; inset: 0; pointer-events: none; }
+.bulb {
+  position: absolute;
+  width: calc(var(--u) * 6.5px);
+  height: calc(var(--u) * 6.5px);
+  margin: calc(var(--u) * -3.25px) 0 0 calc(var(--u) * -3.25px);
+  border-radius: 50%;
+  opacity: 0.45;
+  background: radial-gradient(circle at 35% 30%, var(--bulb-a), var(--bulb-b) 55%, var(--bulb-c));
+  animation: chase var(--dur) steps(1, end) infinite;
+  animation-delay: calc(var(--k) * var(--dur) / -3);
+}
+@keyframes chase {
+  0% { opacity: 1; box-shadow: 0 0 calc(var(--u) * 7px) calc(var(--u) * 2px) var(--glow); }
+  33.33% { opacity: 0.45; box-shadow: none; }
+}
+.won .bulb { animation: flash 0.5s steps(1, end) infinite; }
+@keyframes flash {
+  0% { opacity: 1; box-shadow: 0 0 calc(var(--u) * 9px) calc(var(--u) * 3px) var(--glow); }
+  50% { opacity: 0.45; box-shadow: none; }
+}
+
+.housing { position: relative; padding: calc(var(--u) * 5px); border-radius: calc(var(--u) * 12px); background: var(--housing); }
+/* The axle, seen either side of the reel. */
+.housing::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--u) * 10px); translate: 0 -50%; background: linear-gradient(var(--metal-a), var(--metal-b) 60%, var(--metal-c)); }
+.win {
+  position: relative;
+  height: var(--win-h);
+  overflow: hidden;
+  contain: paint;
+  perspective: 900px;
+  border-radius: calc(var(--u) * 8px);
+  background: #fffaf0;
+}
+.win::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0) 32%, rgb(255 255 255 / 0.18) 50%, rgb(0 0 0 / 0) 68%, rgb(0 0 0 / 0.32));
+}
+.cyl { position: absolute; left: 0; right: 0; top: 50%; height: var(--face-h); margin-top: calc(var(--face-h) / -2); transform-style: preserve-3d; will-change: transform; }
+.face {
+  position: absolute;
+  inset: 0;
+  padding: 0 14px;
+  line-height: var(--face-h);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backface-visibility: hidden;
+  background: #fffaf0;
+  color: #0a0a0a;
+  font-size: var(--font);
+  letter-spacing: -0.01em;
+  filter: blur(var(--blur, 0px));
+}
+/* A winner in gold, deep enough to read on the cream reel. */
+.hit { color: #a8790a; }
+
+.lever { position: absolute; left: calc(100% - 2px); top: 50%; width: 4em; height: 12.5em; margin-top: -11.25em; perspective: 500px; }
+.hub { position: absolute; left: 0; bottom: 0; width: 2.75em; height: 2.5em; border-radius: 0 0.75em 0.75em 0; background: linear-gradient(var(--metal-a), var(--metal-b) 55%, var(--metal-c)); box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.4); }
+.arm { position: absolute; left: 1.875em; bottom: 1.25em; width: 0.6875em; height: 9.375em; border-radius: 0.375em; transform-origin: 50% 100%; background: linear-gradient(90deg, var(--metal-c), var(--metal-a) 40%, var(--metal-b)); }
+.ball { position: absolute; top: -2.375em; left: 50%; width: 2.875em; height: 2.875em; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--ball-a), var(--ball-b) 55%, var(--ball-c)); box-shadow: 0 8px 14px -6px rgb(0 0 0 / 0.5); }
+
+/* The light show (none on a green screen, which must stay one flat colour): the room dimming round the middle, the
+   particle canvas, and a spotlight whose rays turn slowly behind what has just won. The flash is on top. */
+.stage > .veil, .stage > .ambient, .stage > .spot, .stage > .flash { position: absolute; pointer-events: none; }
+.veil { inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.88) 75%); }
+.ambient { inset: 0; width: 100%; height: 100%; }
+.spot { left: 50%; top: 45%; width: 2900px; height: 2900px; translate: -50% -50%; opacity: 0; }
+.spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(rgb(255 226 150 / 0.2) 0deg 5deg, rgb(255 226 150 / 0) 5deg 15deg);
+  mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  animation: rays 40s linear infinite;
+}
+.spot::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 240 200 / 0.5), rgb(255 240 200 / 0)); }
+@keyframes rays { to { rotate: 360deg; } }
+.flash { inset: 0; z-index: 10; opacity: 0; background: radial-gradient(circle at 50% 45%, #fff, rgb(255 240 200 / 0.7) 35%, rgb(255 240 200 / 0) 75%); }
+.keyed .veil, .keyed .ambient, .keyed .spot, .keyed .flash { display: none; }
+
+.done { font-size: 96px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb, .won .bulb { animation: none; opacity: 1; }
+  .spot::before { animation: none; }
+}
+
+/* Cards: the face-down cards in rows, black and gold, glowing in the frame preset's colour. The chosen card is moved
+   and turned by the script; the rest fade back while it shows its prize. */
+.deck { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--card-gap); }
+.card {
+  width: var(--card-w);
+  aspect-ratio: 5 / 7;
+  perspective: 1400px;
+  font-size: calc(var(--card-w) * 0.36);
+  transition: opacity 0.4s;
+}
+.revealing .card:not(.chosen) { opacity: 0.15; }
+/* The picked card glows as it gathers light (--charge, 0 to 1, from the script), on both its faces. */
+.chosen .back, .chosen .front { --halo: 0 0 calc(var(--card-w) * 0.35 * var(--charge, 0)) calc(var(--card-w) * 0.06 * var(--charge, 0)) var(--glow); }
+.inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.back, .front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--card-w) * 0.025);
+  backface-visibility: hidden;
+}
+.back {
+  background: radial-gradient(ellipse at 50% 40%, #1c1a16, #050505 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 18px 30px -16px rgb(0 0 0 / 0.6), var(--halo, 0 0 #0000);
+}
+/* The draw's own card back picture, when it has one, under the card's number. */
+.back > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.no { position: absolute; bottom: 9%; left: 50%; translate: -50% 0; min-width: 1.6em; padding: 0.05em 0.3em; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #f6e7c1; font-size: 0.3em; text-align: center; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.front {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 5%;
+  padding: 18% 14%;
+  transform: rotateY(180deg);
+  background: radial-gradient(ellipse at 50% 40%, #1c1a16, #050505 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), var(--halo, 0 0 #0000);
+  color: #f6e7c1;
+}
+.front > :not(.art) { position: relative; }
+.front img { width: 100%; height: 100%; object-fit: contain; }
+.front strong { font-size: 0.24em; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.gift { width: 50%; height: auto; color: #d9b25f; }
+
+/* The host console's look panel borrows the frame presets' colours for its swatches: a tiny cabinet with one lit bulb. */
+.swatch { position: relative; display: block; width: 36px; height: 24px; border-radius: 6px; background: var(--cab); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), var(--cab-glow, 0 0 #0000); }
+.swatch::before { content: ""; position: absolute; inset: 6px 7px; border-radius: 3px; background: var(--housing); }
+.swatch::after { content: ""; position: absolute; top: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--bulb-b); box-shadow: 0 0 4px 1px var(--glow); }

@@ -1,6 +1,6 @@
 "use server";
 import type { Event } from "@/lib/types";
-import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, secureRandom, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
+import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, secureRandom, forgetGame, readMarquee, setDrawMarquee, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
 import { eventFields } from "@/lib/attendee-fields";
 import { isValidToken } from "@/lib/tokens";
 import { allow } from "@/lib/ratelimit";
@@ -206,6 +206,20 @@ export async function pickCardAction(token: string, expected: number, cardNo: nu
   forgetStage(b.event.id);
   forgetPool(game.id);
   return prize === null ? fail("That card is taken, or someone else moved the game on. Showing the latest.") : { ok: true };
+}
+
+/**
+ * The marquee look of the slot or card round on stage (D1051): on or off, and where its machines
+ * sit. Not a stage move, so no version check; read again here, as it comes from the browser.
+ */
+export async function saveMarqueeAction(token: string, raw: unknown): Promise<HostResult> {
+  const b = await load(token);
+  if ("ok" in b) return b;
+  const game = b.game;
+  if (game?.kind !== "draw" || (game.config.format !== "slot" && game.config.format !== "cards")) return fail("Open a slot machine or card round draw first.");
+  await setDrawMarquee(game.id, b.event.id, readMarquee(raw));
+  forgetGame(game.id);
+  return { ok: true };
 }
 
 export async function presentAction(token: string, expected: number): Promise<HostResult> {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARQUEE_DEFAULT } from "@/features/games/marquee";
 import {
   defaultConfig, parseConfig, hydrateGame, gameMediaUrls, gameSummary, isGameKind,
   DRAW_FORMAT_LABELS, drawFormSchema, prizeUnits, MAX_CARDS,
@@ -20,7 +21,7 @@ describe("defaultConfig", () => {
   it("starts a draw with no checkpoint, no exclusions, no prizes and no card back", () => {
     expect(defaultConfig("draw")).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, background: THEME,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
     });
   });
 });
@@ -61,7 +62,7 @@ describe("hydrateGame", () => {
     const g = hydrateGame(row("draw", { checkpoint_id: "cp1", prizes: [{ name: "iPad", quantity: 1 }] }));
     expect(g?.config).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [{ name: "iPad", quantity: 1, image: null }],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, background: THEME,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
     });
   });
   it("keeps a draw's checkpoint id", () => {

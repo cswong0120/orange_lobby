@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { backgroundSchema } from "./background-schema";
+import { readMarquee } from "./marquee";
 
 /**
  * The games an event can run on its LED (D250). Keys may be added but never removed, or
@@ -72,6 +73,8 @@ export const drawConfigSchema = z.object({
   rounds: z.number().int().min(2).max(8).default(4),
   // A card round's back (D317 polish): same tolerant reading as a prize's image.
   card_back: z.string().max(2000).nullable().catch(null),
+  // The marquee look (D1051), set from the host console; off when missing, never fails to read.
+  marquee: z.unknown().optional().transform(readMarquee),
   background: backgroundSchema,
 });
 

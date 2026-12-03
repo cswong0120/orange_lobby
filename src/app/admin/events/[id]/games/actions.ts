@@ -108,7 +108,8 @@ export async function updateGameAction(eventId: string, gameId: string, form: Fo
   // below: `typedConfig`'s own `background` is only a placeholder (configFromForm never reads
   // the background_kind/_image/_video fields — backgroundFromForm does, above), so the real one
   // is spliced in here too, same as the write.
-  const newConfig = { ...typedConfig, background: bg.background };
+  // The marquee look is set on the host console, not this form (D1051): a save keeps it.
+  const newConfig = { ...typedConfig, background: bg.background, ...(game.kind === "draw" ? { marquee: game.config.marquee } : {}) };
   const oldUrls = gameMediaUrls(game);
   const newUrls = new Set(gameMediaUrls({ ...game, config: newConfig } as Game));
   const staleMedia = oldUrls.filter((u) => !newUrls.has(u));

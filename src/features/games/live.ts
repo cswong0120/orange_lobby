@@ -38,6 +38,11 @@ export function forgetStage(eventId: string) {
   stageMemo.clear(eventId);
 }
 
+/** After a host console write to a game's config (D1051), so this instance serves it at once. */
+export function forgetGame(gameId: string) {
+  gameMemo.clear(gameId);
+}
+
 /**
  * A run, only if it is this event's. The stage's run_id is already checked by game_stage_write,
  * but runs are looked up by id alone, so the event is checked again here rather than trusted.

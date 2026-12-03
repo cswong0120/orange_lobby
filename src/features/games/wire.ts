@@ -1,6 +1,7 @@
 import type { DrawFormat, GameKind } from "./config";
 import type { Background } from "./background";
 import type { CardView } from "./cards";
+import type { Marquee } from "./marquee";
 import type { PrizeProgress } from "./draw";
 import type { HostAction } from "./phase";
 import type { PublicStage } from "./views";
@@ -45,6 +46,8 @@ export type DisplayDraw = {
   mosaic: { people: Person[]; survivorIds: string[]; round: number; rounds: number } | null;
   /** The game's card back (D317, D323), whichever format is running. */
   cardBack: string | null;
+  /** The marquee look and its layout (D1051); only a slot or card round uses it. */
+  marquee: Marquee;
   /** Card round (D317). */
   cards: { slots: CardView[]; participant: { name: string; company: string } | null; picked: number | null } | null;
   /** Only in draw_reveal (D280). */

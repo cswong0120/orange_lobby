@@ -5,6 +5,7 @@ import { celebrationDelay, emptyCelebration, showKey } from "../../../views";
 import { MAX_REELS } from "../../../layout";
 import { QUICK_SPIN_MS } from "../../../phase";
 import { WAITING_FACE } from "../../../cards";
+import { usesMarquee } from "../../../marquee";
 import type { Person } from "../../../wire";
 import Stage3D from "./Stage3D";
 import { ThemeBackdrop } from "./ThemeBackdrop";
@@ -19,13 +20,14 @@ import { CardTable } from "./CardTable";
  * three.js only ever reaches the display page.
  */
 export default function Layer3D({ state, offset, synth, theme, onLost }: { state: DisplayState; offset: number; synth: Synth; theme: boolean; onLost: () => void }) {
+  const delay = celebrationDelay(state.stage.phase, usesMarquee(state.draw));
   return (
     <Stage3D onLost={onLost}>
       {theme && <ThemeBackdrop colour={state.event.colour} />}
       <DrawScene3D state={state} offset={offset} synth={synth} />
       {/* Keyed on showKey, so race results settling does not restart the confetti; none over an empty winner screen. */}
-      {celebrationDelay(state.stage.phase) !== null && !emptyCelebration(state) && (
-        <Confetti3D key={showKey(state.stage.key)} green={state.look.kind === "green"} delayMs={celebrationDelay(state.stage.phase) ?? 0} />
+      {delay !== null && !emptyCelebration(state) && (
+        <Confetti3D key={showKey(state.stage.key)} green={state.look.kind === "green"} delayMs={delay} />
       )}
     </Stage3D>
   );
@@ -39,7 +41,8 @@ const NO_NAMES: Person[] = [];
 function DrawScene3D({ state, offset, synth }: { state: DisplayState; offset: number; synth: Synth }) {
   const s = state.stage;
   const d = state.draw;
-  if (!d) return null;
+  // The marquee look draws its machines and cards in HTML (DrawScreen), not here (D1051).
+  if (!d || usesMarquee(d)) return null;
   if (d.format === "cards" && d.cards) {
     // A card round (D317): the reel waits (still, "?" on every face — no one's name before a
     // spin; a constant key and face, so it never remounts as the pool changes), spins, and

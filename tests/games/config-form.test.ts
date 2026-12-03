@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARQUEE_DEFAULT } from "@/features/games/marquee";
 import { configFromForm, packQuestions } from "@/features/games/config-form";
 
 const CP = "0b7c3d9e-1f2a-4b5c-8d6e-7f8091a2b3c4";
@@ -51,7 +52,7 @@ describe("configFromForm", () => {
       ok: true,
       config: {
         checkpoint_id: CP, exclude_categories: ["Crew", "Management"], prizes: [{ name: "iPad", quantity: 1, image: null }],
-        format: "slot", spin_s: 6, rounds: 4, card_back: null, background: THEME,
+        format: "slot", spin_s: 6, rounds: 4, card_back: null, marquee: MARQUEE_DEFAULT, background: THEME,
       },
     });
   });

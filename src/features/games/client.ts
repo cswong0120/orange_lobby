@@ -11,6 +11,7 @@ export * from "./race";
 export * from "./survival";
 export * from "./draw";
 export * from "./cards";
+export * from "./marquee";
 export * from "./http";
 
 // The surfaces: the phone, the host console, the LED, and the portal's banner.

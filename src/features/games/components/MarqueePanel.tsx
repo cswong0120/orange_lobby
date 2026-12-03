@@ -1,0 +1,82 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { MARQUEE_DEFAULT, MARQUEE_FRAME_LABELS, MARQUEE_FRAMES, MARQUEE_LIMITS, sameMarquee, type Marquee } from "../marquee";
+import css from "./display/marquee/marquee.module.css";
+import { saveMarqueeAction } from "@/app/host/[token]/actions";
+
+const SLIDERS: { key: keyof typeof MARQUEE_LIMITS; label: string; unit: string }[] = [
+  { key: "size", label: "Size", unit: "%" },
+  { key: "spacing", label: "Spacing", unit: "px" },
+  { key: "x", label: "Across", unit: "%" },
+  { key: "y", label: "Up and down", unit: "%" },
+  { key: "dim", label: "Darken background", unit: "%" },
+];
+
+/**
+ * The marquee look of the slot machine or card round on stage (D1051): on or off, the frame, and the machines'
+ * size, spacing and position. Each change saves itself a moment later and shows on the LED within a few seconds,
+ * so the host adjusts while watching the screen. Saves go in order, so a slow one never undoes a later change.
+ */
+export function MarqueePanel({ token, saved }: { token: string; saved: Marquee }) {
+  const [look, setLook] = useState(saved);
+  const [last, setLast] = useState(saved);
+  const [error, setError] = useState<string | null>(null);
+  const queue = useRef(Promise.resolve());
+  useEffect(() => {
+    if (sameMarquee(look, last)) return;
+    const timer = setTimeout(() => {
+      queue.current = queue.current.then(async () => {
+        try {
+          const r = await saveMarqueeAction(token, look);
+          if (r.ok) setLast(look);
+          setError(r.ok ? null : r.message);
+        } catch {
+          setError("That didn't reach the server. Check the connection and try again.");
+        }
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [look, last, token]);
+
+  return (
+    <details className="rounded-xl border p-3">
+      <summary className="cursor-pointer text-sm font-bold">LED look</summary>
+      <div className="mt-3 flex flex-col gap-4">
+        <label className="flex items-center justify-between gap-3 text-sm font-bold">
+          Marquee slot machine
+          <input type="checkbox" className="size-5" checked={look.on} onChange={(e) => setLook({ ...look, on: e.target.checked })} />
+        </label>
+        <p className="-mt-3 text-xs text-muted-foreground">Off shows the standard 3D reels and cards.</p>
+        {look.on && (
+          <>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-bold">Frame</legend>
+              <div className="grid grid-cols-5 gap-1.5">
+                {MARQUEE_FRAMES.map((frame) => (
+                  <label key={frame} className={`${css[frame]} flex cursor-pointer flex-col items-center gap-1 rounded-lg p-1.5 text-[11px] font-bold ${look.frame === frame ? "bg-muted" : "text-muted-foreground"}`}>
+                    <input type="radio" name="marquee-frame" value={frame} checked={look.frame === frame} onChange={() => setLook({ ...look, frame })} className="sr-only" />
+                    <span aria-hidden className={css.swatch} />
+                    {MARQUEE_FRAME_LABELS[frame]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {SLIDERS.map(({ key, label, unit }) => (
+              <label key={key} className="grid grid-cols-[1fr_auto] gap-1.5 text-sm font-bold">
+                <span>{label}</span>
+                <output className="tabular-nums text-muted-foreground">{`${look[key]}${unit}`}</output>
+                <input type="range" aria-label={label} className="col-span-2 w-full" min={MARQUEE_LIMITS[key][0]} max={MARQUEE_LIMITS[key][1]}
+                  value={look[key]} onChange={(e) => setLook({ ...look, [key]: Number(e.target.value) })} />
+              </label>
+            ))}
+            <Button variant="outline" disabled={sameMarquee(look, { ...MARQUEE_DEFAULT, on: true })} onClick={() => setLook({ ...MARQUEE_DEFAULT, on: true })}>
+              Reset layout
+            </Button>
+          </>
+        )}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
+    </details>
+  );
+}

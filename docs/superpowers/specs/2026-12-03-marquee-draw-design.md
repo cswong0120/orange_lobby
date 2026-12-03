@@ -1,0 +1,21 @@
+# Marquee look for the slot machine and card round — design (D1051)
+
+The slot machine and card round can be shown in the look of thecohub's lucky draw instead of the 3D reels and cards:
+a lit cabinet per winner with a lever, reels that clunk to a stop one by one, and gold-on-black cards that are dealt,
+picked, flown to the middle, tremble and turn.
+
+- **Per draw, off by default.** Stored as the draw config's `marquee` key `{on, size, spacing, x, y, dim, frame}`.
+  A row without it (every draw before this, including the uobih2 Grand Lucky Draw) reads as off and keeps the 3D look.
+  Read tolerantly (`readMarquee`): anything missing or out of range becomes the default or the nearest limit, so a
+  stored row never fails to parse. No migration.
+- **Set from the host console**, panel "LED look", shown while a slot or card round draw is open: the on switch, five
+  frame presets (Classic, Gold, Chrome, Noir, Neon), and sliders for size (40–160 % of the automatic fit), spacing
+  (0–160 px), across and up-and-down (±45 % of the LED) and background darkening (0–80 %). Each change saves 400 ms
+  after the last one, in order; only the `marquee` key is written, and the admin game form keeps it on save.
+  Other server instances pick it up within the 5 s game memo.
+- **Winners stay server-picked.** The marquee only draws the stage: the reels land on the stage's targets at its
+  `endsAt` using the existing `reelTimings`, and the card deck is the server's pre-shuffled one.
+- **Kept from this app:** the WinnerCard after the reels land (held 2.2 s first so the landed reels read), the "?"
+  waiting reel of the card round (D317), our sounds, and the cascade for more winners than reels.
+- **Card reveal timing:** the flip takes 5.15 s (lift, fly, 3.2 s tremble, turn), so confetti waits that long
+  (`celebrationDelay(phase, marquee)`), and the title fades while the card is in the middle.

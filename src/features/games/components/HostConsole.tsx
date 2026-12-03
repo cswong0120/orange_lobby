@@ -10,6 +10,7 @@ import { isOver } from "../survival";
 import { OPTION_STYLES, type PublicStage } from "../views";
 import { Button } from "@/components/ui/button";
 import { usePoll, useServerNow } from "./usePoll";
+import { MarqueePanel } from "./MarqueePanel";
 import {
   drawAction, finishAction, idleAction, nextAction, openGameAction, pickCardAction, presentAction, redrawAction,
   revealAction, roundAction, showCardsAction, startAction, stopAction, type HostResult,
@@ -235,6 +236,10 @@ export function HostConsole({ token, initial }: { token: string; initial: HostSt
       </section>
 
       {state.actions.includes("open") && <GamePicker state={state} pending={pending} onOpen={(id, grouping) => run(() => openGameAction(token, v, id, grouping))} />}
+
+      {state.draw && s.game && (state.hostDraw?.format === "slot" || state.hostDraw?.format === "cards") && (
+        <MarqueePanel key={s.game.id} token={token} saved={state.draw.marquee} />
+      )}
 
       {state.actions.includes("idle") && (
         <Button variant="ghost" className="mt-auto" disabled={pending} onClick={() => confirmTwice("idle", () => idleAction(token, v))}>

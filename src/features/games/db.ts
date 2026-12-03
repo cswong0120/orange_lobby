@@ -7,6 +7,7 @@ import { hydrateStage, type StageRow, type StageWrite } from "./phase";
 import { parseGrouping, type Grouping, type TapRow } from "./race";
 import type { PlayerRow } from "./survival";
 import type { CheckinRow, WinnerRow } from "./draw";
+import type { Marquee } from "./marquee";
 
 // --- Games ---
 
@@ -44,6 +45,18 @@ export async function createGame(event: Pick<Event, "id" | "org_id">, kind: Game
 export async function updateGame(id: string, eventId: string, patch: { title: string; config: unknown }): Promise<void> {
   const { error } = await serviceClient().from("games").update(patch).eq("id", id).eq("event_id", eventId);
   if (error) throw error;
+}
+
+/**
+ * The marquee look of a draw (D1051), from the host console. Only that key changes: the rest of
+ * the stored config is written back exactly as it was read.
+ */
+export async function setDrawMarquee(id: string, eventId: string, marquee: Marquee): Promise<void> {
+  const db = serviceClient();
+  const { data, error } = await db.from("games").select("config").eq("id", id).eq("event_id", eventId).eq("kind", "draw").single();
+  if (error) throw error;
+  const { error: failed } = await db.from("games").update({ config: { ...(data.config as object), marquee } }).eq("id", id).eq("event_id", eventId);
+  if (failed) throw failed;
 }
 
 /** Deletes a game and its runs and winners (cascade). A stage showing it reads as idle (D258). */
