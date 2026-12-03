@@ -24,7 +24,9 @@ picked, flown to the middle, tremble and turn.
   green screen are unchanged. The card reveal shows the winner's name (and company) under the turned card, rising in
   as it turns.
 - **A line under each name (3 Dec):** the panel's "Under each name" picks an attendee field (`marquee.detail`, a key;
-  null by default). With one chosen, the marquee reels show each full name with that field under it, a long name
-  shrinking to fit the reel, and the winner card and card reveal show it in place of company. Name, email and phone
+  null by default). With one chosen, the marquee reels turn through full names only (a long name shrinking to fit
+  the reel); the field goes on under the winner's name as their reel stops (only the spin's targets carry it), and
+  the winner card and card reveal show it in place of company. Changed at the user's request, 3 Dec: the field was
+  first on every face. Name, email and phone
   fields are never offered and never shown, whatever is stored (`ledDetailField`, checked again on the server).
   Marquee only: the 3D look keeps the short LED name (D273, D365).

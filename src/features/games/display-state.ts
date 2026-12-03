@@ -175,12 +175,14 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
   // Winner cards keep the full name (D273); every other name on the draw is the LED name (D365).
   const nameOf = (id: string) => roster.get(id)?.name ?? "";
   const tags = tagsOf(roster);
-  // With a marquee line chosen, the reels carry the full name and that line (D1051).
+  // With a marquee line chosen, the reels carry full names; only a winner carries that line, shown as they land (D1051).
   const line = detailOf(event, game);
-  const reelPerson = (id: string): Person => {
+  const reelPerson = (id: string, winner = false): Person => {
     const a = line ? roster.get(id) : undefined;
-    return a ? { ...person(id, tags), label: a.name.trim() || "?", detail: fieldValue(a, line!) } : person(id, tags);
+    if (!a) return person(id, tags);
+    return { ...person(id, tags), label: a.name.trim() || "?", ...(winner ? { detail: fieldValue(a, line!) } : {}) };
   };
+  const winnerOnReel = (id: string) => reelPerson(id, true);
   const winnerCard = (id: string) => card(roster.get(id), line ?? "company");
 
   const run = format === "cards" && stage.run_id ? await runFor(stage.run_id, event.id) : null;
@@ -195,8 +197,8 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     sample: seededOrder(shown, `${stage.run_id}:${stage.version}`).slice(0, 40).map((a) => reelPerson(a.id)),
     // The display link learns who the reels land on when the spin starts (D312). Phones never do.
     // A card round's landed reel keeps showing its participant, public by then.
-    targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map(reelPerson)
-      : landed && spun ? spun.winnerIds.slice(0, 1).map(reelPerson) : null,
+    targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map(winnerOnReel)
+      : landed && spun ? spun.winnerIds.slice(0, 1).map(winnerOnReel) : null,
     spinMs: extra.spinMs,
     quick: extra.quick,
     wheel: format === "wheel" && (stage.phase === "draw_ready" || stage.phase === "draw_spinning") ? people(shown, tags) : null,

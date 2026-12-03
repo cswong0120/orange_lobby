@@ -90,9 +90,10 @@ export function createReel(win: HTMLElement, names: Label[], cls: { cyl: string;
     spinTo(name, { delay, duration, turns }) {
       still()
       faces.forEach((f) => f.classList.remove(cls.hit))
-      // The winner is written on the face hidden at the back of the drum, so the swap is never seen.
+      // The winner is written on the face hidden at the back of the drum, so the swap is never seen. Their line
+      // (a department) only goes on as they land, so it never flashes past while the drum turns.
       const face = (front() + FACES / 2) % FACES
-      put(faces[face], name)
+      put(faces[face], { name: name.name })
       const target = rot - ((((rot + face * STEP) % 360) + 360) % 360) - 360 * turns
       const turn = { v: rot }
       let last = rot
@@ -108,6 +109,7 @@ export function createReel(win: HTMLElement, names: Label[], cls: { cyl: string;
             onComplete() {
               rot = target
               cyl.style.setProperty("--blur", "0px")
+              put(faces[face], name)
               mark(faces[face])
               done()
             },
