@@ -19,3 +19,7 @@ picked, flown to the middle, tremble and turn.
   waiting reel of the card round (D317), our sounds, and the cascade for more winners than reels.
 - **Card reveal timing:** the flip takes 5.15 s (lift, fly, 3.2 s tremble, turn), so confetti waits that long
   (`celebrationDelay(phase, marquee)`), and the title fades while the card is in the middle.
+- **Fixes after the uobih2 stage check (3 Dec):** on an image or video background the room no longer darkens (no
+  veil) in any phase, so the draw's own picture stays in full view; only the host's darken slider dims it. Theme and
+  green screen are unchanged. The card reveal shows the winner's name (and company) under the turned card, rising in
+  as it turns.

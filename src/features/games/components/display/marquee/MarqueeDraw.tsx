@@ -40,6 +40,8 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const m = d.marquee;
   const isCards = d.format === "cards";
   const keyed = state.look.kind === "green";
+  // The draw's own picture or video stays in full view: the room never darkens over it (the host's dim slider still does).
+  const pictured = state.look.kind === "image" || state.look.kind === "video";
   const now = useServerNow(offset, 200, s.phase === "draw_reveal");
 
   // The last spin seen on this screen: its winners stay on the reels a moment into the reveal. A screen loaded
@@ -205,8 +207,10 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const heading = s.game?.title || null;
   const prize = isCards ? null : d.prize;
   const done = isCards && s.phase === "draw_ready" && d.cards && cardsLeft === 0;
+  const turnedCard = slots.find((c) => c.no === d.cards?.picked);
+  const turnedBy = d.cards?.participant ?? (turnedCard?.winner ? { name: turnedCard.winner, company: null } : null);
   return (
-    <div ref={root} className={`${css.stage} ${keyed ? css.keyed : ""} font-game`} style={{ "--dim": m.dim / 100 } as React.CSSProperties}>
+    <div ref={root} className={`${css.stage} ${keyed ? css.keyed : ""} ${pictured ? css.pictured : ""} font-game`} style={{ "--dim": m.dim / 100 } as React.CSSProperties}>
       <div aria-hidden className={css.veil} ref={veil} />
       <canvas aria-hidden className={css.ambient} ref={canvas} />
       <div aria-hidden className={css.spot} ref={spot} />
@@ -225,6 +229,13 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
           {deck && (
             <Deck slots={slots} picked={s.phase === "draw_card_reveal" ? d.cards?.picked ?? null : null} frame={m.frame} cardBack={d.cardBack}
               synth={synth} ambient={ambient} veil={veil} spot={spot} flash={flash} toCanvas={toCanvas} />
+          )}
+          {s.phase === "draw_card_reveal" && turnedBy && (
+            // The winner under their card, rising in as it turns.
+            <p className={css.cardWinner} key={s.key} style={{ animationDelay: `${(0.35 + 0.9 + TENSE_S) * 1000}ms` }}>
+              {turnedBy.name}
+              {turnedBy.company && <span>{turnedBy.company}</span>}
+            </p>
           )}
           {machine && (
             <div className={`${css.machines} ${css[m.frame]}`} ref={grid}
