@@ -6,12 +6,12 @@ import type { CardView } from "../../../cards";
 import { reelTimings } from "../../../layout";
 import { columnsFor, deckFit, MARQUEE_HOLD_MS, TENSE_S } from "../../../marquee";
 import type { Synth } from "../../../sound";
-import type { DisplayState } from "../../../wire";
+import type { DisplayState, Person } from "../../../wire";
 import { useServerNow } from "../../usePoll";
 import { JointWinners, WinnerCard } from "../WinnerCard";
 import { createAmbient, type Ambient } from "./ambient";
 import css from "./marquee.module.css";
-import { createReel, type Reel } from "./reel";
+import { createReel, type Label, type Reel } from "./reel";
 
 /** The LED canvas (D284). */
 const W = 1920;
@@ -70,7 +70,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const spot = useRef<HTMLDivElement>(null);
   const flash = useRef<HTMLDivElement>(null);
   const reels = useRef<Reel[]>([]);
-  const shown = useRef<string[]>([]); // what the reels landed on, kept when they are rebuilt
+  const shown = useRef<Label[]>([]); // what the reels landed on, kept when they are rebuilt
   const busy = useRef(false);
   const live = <T,>(list: (T | null)[]) => list.filter((one): one is T => one !== null);
 
@@ -107,7 +107,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     box.style.setProperty("--face-h", `${winH / (single ? 2.1 : 1.45)}px`);
     box.style.setProperty("--font", `${Math.max(14, Math.min(single ? 60 : 34, winH / (single ? 3.6 : 2.6), cabW / 11))}px`);
     reels.current.forEach((reel) => reel.still());
-    const names = waiting ? ["?"] : shuffled(d.sample.map((p) => p.label));
+    const names = waiting ? [{ name: "?" }] : shuffled(d.sample.map(labelOf));
     reels.current = live(wins.current).map((win, i) => {
       const reel = createReel(win, names, { cyl: css.cyl, face: css.face, hit: css.hit });
       if (shown.current[i]) reel.show(shown.current[i]);
@@ -136,7 +136,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   };
 
   // The reels have landed (or a screen loaded after they did): the winners lit, a flash, the spotlight.
-  function landed(names: string[], fx: boolean) {
+  function landed(names: Label[], fx: boolean) {
     shown.current = names;
     reels.current.forEach((reel, i) => names[i] && reel.show(names[i]));
     setLights(css.won, css.fast);
@@ -150,7 +150,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   // A new spin: the levers pull, the room dims, and each reel spins to land on its winner when the server says.
   const play = useEffectEvent(async () => {
     const targets = d.targets ?? [];
-    const names = targets.map((p) => p.label);
+    const names = targets.map(labelOf);
     const endsAt = s.endsAt ?? 0;
     const spinMs = d.spinMs ?? 3000;
     const at = Date.now() + offset;
@@ -171,7 +171,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
       const start = t.stopAt - t.spinMs;
       const from = Math.max(at, start);
       return reel
-        .spinTo(names[i] ?? "", {
+        .spinTo(names[i] ?? { name: "" }, {
           delay: Math.max(0, start - at) / 1000,
           duration: Math.max(0.4, (t.stopAt - from) / 1000 - WIND_UP_S),
           turns: names.length === 1 ? 6 : 4,
@@ -200,7 +200,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     if (s.phase === "draw_spinning") return void play();
     if (s.phase === "draw_ready") return rest();
     // A card round's participant, held on the machine; a reload lands straight there.
-    if (s.phase === "draw_card_landed" && shown.current.length === 0) landed((d.targets ?? []).map((p) => p.label), false);
+    if (s.phase === "draw_card_landed" && shown.current.length === 0) landed((d.targets ?? []).map(labelOf), false);
   });
   useEffect(() => step(), [s.key]);
 
@@ -428,6 +428,9 @@ function CardFrame({ no }: { no?: number }) {
 }
 
 /** Only for how the reels look; winners are drawn on the server. */
+/** A person as a reel face: their LED name, or full name with the host's chosen line (D1051). */
+const labelOf = (p: Person): Label => ({ name: p.label, detail: p.detail || undefined });
+
 function shuffled<T>(list: T[]): T[] {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {

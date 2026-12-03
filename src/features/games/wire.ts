@@ -19,7 +19,8 @@ export type PhoneState = { now: number; key: string; unchanged?: true; stage?: P
 
 /** A tile on the LED: initials plus first name (D273). */
 /** A player on the LED (D365): `label` is their nickname, or "Priya R." without one. */
-export type Person = { id: string; initials: string; label: string };
+/** `detail`: the line under the name on a marquee reel (D1051), only when the host chose a field for it. */
+export type Person = { id: string; initials: string; label: string; detail?: string };
 
 /**
  * A race lane on the LED. `progress` (0–1) replaces the score (D304); `initials` are the lane's
@@ -95,5 +96,7 @@ export type HostState = DisplayState & {
     format: DrawFormat;
     /** Card round: cards not yet taken in this run. Null for the other formats. */
     cardsLeft: number | null;
+    /** Fields the marquee reels may show under a name (D1051). */
+    detailFields: { key: string; label: string }[];
   } | null;
 };

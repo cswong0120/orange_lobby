@@ -11,6 +11,7 @@ import { cardsLeft, cardsView } from "./cards";
 import { tagsFor, type Tag } from "./names";
 import { createMemo } from "./memo";
 import { publicStage } from "./views";
+import { ledDetailField, usesMarquee } from "./marquee";
 import type { DisplayState, HostState, Person } from "./wire";
 import { fieldValue } from "@/lib/attendee-values";
 import { eventFields } from "@/lib/attendee-fields";
@@ -64,8 +65,19 @@ function tagsOf(roster: Map<string, Attendee>): Map<string, Tag> {
 }
 const UNKNOWN: Tag = { initials: "?", label: "?" };
 const person = (id: string, tags: Map<string, Tag>): Person => ({ id, ...(tags.get(id) ?? UNKNOWN) });
-/** Winner cards are the one place with the full name and company (D273). */
-const card = (a: Attendee | undefined) => ({ name: a?.name ?? "", company: a ? fieldValue(a, "company") : "" });
+/** Winner cards are the one place with the full name and company (D273), or the marquee's chosen line (D1051). */
+const card = (a: Attendee | undefined, line = "company") => ({ name: a?.name ?? "", company: a ? fieldValue(a, line) : "" });
+
+/** The fields a marquee reel may show under a name (D1051). */
+const detailFields = (event: Event) =>
+  eventFields(event.registration_questions, event.attendee_fields).filter(ledDetailField).map((f) => ({ key: f.key, label: f.label }));
+
+/** The field the marquee reels show under each full name, if the host chose one the LED may show. */
+function detailOf(event: Event, game: DrawGame): string | null {
+  const key = game.config.marquee.detail;
+  if (!key || !usesMarquee({ format: game.config.format, marquee: game.config.marquee })) return null;
+  return detailFields(event).some((f) => f.key === key) ? key : null;
+}
 
 type Live = { stage: StageRow; game: Game | null };
 
@@ -163,6 +175,13 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
   // Winner cards keep the full name (D273); every other name on the draw is the LED name (D365).
   const nameOf = (id: string) => roster.get(id)?.name ?? "";
   const tags = tagsOf(roster);
+  // With a marquee line chosen, the reels carry the full name and that line (D1051).
+  const line = detailOf(event, game);
+  const reelPerson = (id: string): Person => {
+    const a = line ? roster.get(id) : undefined;
+    return a ? { ...person(id, tags), label: a.name.trim() || "?", detail: fieldValue(a, line!) } : person(id, tags);
+  };
+  const winnerCard = (id: string) => card(roster.get(id), line ?? "company");
 
   const run = format === "cards" && stage.run_id ? await runFor(stage.run_id, event.id) : null;
   const landed = stage.phase === "draw_card_landed";
@@ -173,11 +192,11 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     prize: prizeNo === null ? null : game.config.prizes[prizeNo]?.name ?? null,
     prizeImage: prizeNo === null ? null : game.config.prizes[prizeNo]?.image ?? null,
     pool: shown.length,
-    sample: people(seededOrder(shown, `${stage.run_id}:${stage.version}`).slice(0, 40), tags),
+    sample: seededOrder(shown, `${stage.run_id}:${stage.version}`).slice(0, 40).map((a) => reelPerson(a.id)),
     // The display link learns who the reels land on when the spin starts (D312). Phones never do.
     // A card round's landed reel keeps showing its participant, public by then.
-    targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map((id) => person(id, tags))
-      : landed && spun ? spun.winnerIds.slice(0, 1).map((id) => person(id, tags)) : null,
+    targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map(reelPerson)
+      : landed && spun ? spun.winnerIds.slice(0, 1).map(reelPerson) : null,
     spinMs: extra.spinMs,
     quick: extra.quick,
     wheel: format === "wheel" && (stage.phase === "draw_ready" || stage.phase === "draw_spinning") ? people(shown, tags) : null,
@@ -195,12 +214,12 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     cards: format === "cards" && stage.run_id
       ? {
         slots: cardsView(run?.deck ?? [], winners, stage.run_id, game.config.prizes, nameOf),
-        participant: onStage ? card(roster.get(onStage)) : null,
+        participant: onStage ? winnerCard(onStage) : null,
         picked: stage.phase === "draw_card_reveal" ? extra.cardNo : null,
       }
       : null,
     // Never before the reveal: the winner is not on the wire while the names are still rolling (D280).
-    winners: stage.phase === "draw_reveal" && spun ? spun.winnerIds.map((id) => card(roster.get(id))) : null,
+    winners: stage.phase === "draw_reveal" && spun ? spun.winnerIds.map(winnerCard) : null,
   };
 }
 
@@ -221,6 +240,7 @@ export async function hostState(event: Event, now: number): Promise<HostState> {
       checkpointSet: game.config.checkpoint_id !== null,
       format: game.config.format,
       cardsLeft: run && stage.run_id ? cardsLeft(run.deck ?? [], winners, stage.run_id) : null,
+      detailFields: detailFields(event),
     };
   }
   const run = stage.run_id && game?.kind === "tap_race" ? await runFor(stage.run_id, event.id) : null;

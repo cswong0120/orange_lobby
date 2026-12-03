@@ -23,3 +23,8 @@ picked, flown to the middle, tremble and turn.
   veil) in any phase, so the draw's own picture stays in full view; only the host's darken slider dims it. Theme and
   green screen are unchanged. The card reveal shows the winner's name (and company) under the turned card, rising in
   as it turns.
+- **A line under each name (3 Dec):** the panel's "Under each name" picks an attendee field (`marquee.detail`, a key;
+  null by default). With one chosen, the marquee reels show each full name with that field under it, a long name
+  shrinking to fit the reel, and the winner card and card reveal show it in place of company. Name, email and phone
+  fields are never offered and never shown, whatever is stored (`ledDetailField`, checked again on the server).
+  Marquee only: the 3D look keeps the short LED name (D273, D365).

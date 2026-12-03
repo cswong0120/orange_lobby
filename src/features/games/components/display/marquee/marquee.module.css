@@ -134,12 +134,14 @@
 .face {
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  container-type: inline-size;
   padding: 0 14px;
-  line-height: var(--face-h);
+  line-height: 1.1;
   text-align: center;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   backface-visibility: hidden;
   background: #fffaf0;
   color: #0a0a0a;
@@ -147,6 +149,10 @@
   letter-spacing: -0.01em;
   filter: blur(var(--blur, 0px));
 }
+/* A name, and the host's chosen line under it (D1051); each shrinks to fit the reel by its length (--n). */
+.face > span, .face > small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.face > span { font-size: min(1em, 100cqw * 1.6 / var(--n, 1)); }
+.face > small { margin-top: 0.12em; font-size: min(0.46em, 100cqw * 1.7 / var(--n, 1)); font-weight: 600; opacity: 0.7; }
 /* A winner in gold, deep enough to read on the cream reel. */
 .hit { color: #a8790a; }
 

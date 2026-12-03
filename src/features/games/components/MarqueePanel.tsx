@@ -18,7 +18,7 @@ const SLIDERS: { key: keyof typeof MARQUEE_LIMITS; label: string; unit: string }
  * size, spacing and position. Each change saves itself a moment later and shows on the LED within a few seconds,
  * so the host adjusts while watching the screen. Saves go in order, so a slow one never undoes a later change.
  */
-export function MarqueePanel({ token, saved }: { token: string; saved: Marquee }) {
+export function MarqueePanel({ token, saved, fields }: { token: string; saved: Marquee; fields: { key: string; label: string }[] }) {
   const [look, setLook] = useState(saved);
   const [last, setLast] = useState(saved);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +62,15 @@ export function MarqueePanel({ token, saved }: { token: string; saved: Marquee }
                 ))}
               </div>
             </fieldset>
+            <label className="flex flex-col gap-1.5 text-sm font-bold">
+              Under each name
+              <select value={look.detail ?? ""} onChange={(e) => setLook({ ...look, detail: e.target.value || null })}
+                className="h-11 rounded-md border border-input bg-transparent px-3 text-base font-normal">
+                <option value="">Nothing (short name)</option>
+                {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
+              <span className="text-xs font-normal text-muted-foreground">A field here puts the full name on the reels, with this under it and on the winner.</span>
+            </label>
             {SLIDERS.map(({ key, label, unit }) => (
               <label key={key} className="grid grid-cols-[1fr_auto] gap-1.5 text-sm font-bold">
                 <span>{label}</span>
@@ -70,7 +79,7 @@ export function MarqueePanel({ token, saved }: { token: string; saved: Marquee }
                   value={look[key]} onChange={(e) => setLook({ ...look, [key]: Number(e.target.value) })} />
               </label>
             ))}
-            <Button variant="outline" disabled={sameMarquee(look, { ...MARQUEE_DEFAULT, on: true })} onClick={() => setLook({ ...MARQUEE_DEFAULT, on: true })}>
+            <Button variant="outline" disabled={sameMarquee(look, { ...MARQUEE_DEFAULT, on: true, detail: look.detail })} onClick={() => setLook({ ...MARQUEE_DEFAULT, on: true, detail: look.detail })}>
               Reset layout
             </Button>
           </>

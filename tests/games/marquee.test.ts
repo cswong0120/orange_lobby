@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "@/features/games/config";
 import { celebrationDelay } from "@/features/games/views";
 import {
-  columnsFor, deckFit, MARQUEE_DEFAULT, MARQUEE_FLIP_MS, readMarquee, sameMarquee, usesMarquee,
+  columnsFor, deckFit, ledDetailField, MARQUEE_DEFAULT, MARQUEE_FLIP_MS, readMarquee, sameMarquee, usesMarquee,
 } from "@/features/games/marquee";
 
 describe("readMarquee (D1051)", () => {
@@ -14,12 +14,12 @@ describe("readMarquee (D1051)", () => {
 
   it("keeps a saved layout, rounded", () => {
     expect(readMarquee({ on: true, size: 120.4, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon" }))
-      .toEqual({ on: true, size: 120, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon" });
+      .toEqual({ on: true, size: 120, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon", detail: null });
   });
 
   it("clamps out-of-range numbers and reads bad values as the default", () => {
     const m = readMarquee({ on: "yes", size: 999, spacing: -5, x: Number.NaN, y: "10", dim: 100, frame: "rainbow" });
-    expect(m).toEqual({ on: false, size: 160, spacing: 0, x: 0, y: 0, dim: 80, frame: "classic" });
+    expect(m).toEqual({ on: false, size: 160, spacing: 0, x: 0, y: 0, dim: 80, frame: "classic", detail: null });
   });
 
   it("compares every field", () => {
@@ -83,5 +83,26 @@ describe("celebrationDelay in the marquee look", () => {
     expect(celebrationDelay("draw_card_reveal", true)).toBe(MARQUEE_FLIP_MS);
     expect(celebrationDelay("draw_card_reveal")).toBe(2000);
     expect(celebrationDelay("draw_reveal", true)).toBe(0);
+  });
+});
+
+describe("the line under each name (D1051)", () => {
+  it("keeps a field key, and reads anything else as none", () => {
+    expect(readMarquee({ detail: "department" }).detail).toBe("department");
+    expect(readMarquee({}).detail).toBeNull();
+    expect(readMarquee({ detail: "" }).detail).toBeNull();
+    expect(readMarquee({ detail: 7 }).detail).toBeNull();
+    expect(readMarquee({ detail: "a b" }).detail).toBeNull();
+    expect(readMarquee({ detail: "x".repeat(65) }).detail).toBeNull();
+  });
+  it("counts in comparing two looks", () => {
+    expect(sameMarquee(MARQUEE_DEFAULT, { ...MARQUEE_DEFAULT, detail: "department" })).toBe(false);
+  });
+  it("never offers a name, email or phone number for the LED", () => {
+    expect(ledDetailField({ key: "department", type: "select" })).toBe(true);
+    expect(ledDetailField({ key: "name", type: "text" })).toBe(false);
+    expect(ledDetailField({ key: "email", type: "text" })).toBe(false);
+    expect(ledDetailField({ key: "phone", type: "phone" })).toBe(false);
+    expect(ledDetailField({ key: "mobile", type: "phone" })).toBe(false);
   });
 });

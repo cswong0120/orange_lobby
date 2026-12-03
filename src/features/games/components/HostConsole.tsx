@@ -238,7 +238,7 @@ export function HostConsole({ token, initial }: { token: string; initial: HostSt
       {state.actions.includes("open") && <GamePicker state={state} pending={pending} onOpen={(id, grouping) => run(() => openGameAction(token, v, id, grouping))} />}
 
       {state.draw && s.game && (state.hostDraw?.format === "slot" || state.hostDraw?.format === "cards") && (
-        <MarqueePanel key={s.game.id} token={token} saved={state.draw.marquee} />
+        <MarqueePanel key={s.game.id} token={token} saved={state.draw.marquee} fields={state.hostDraw?.detailFields ?? []} />
       )}
 
       {state.actions.includes("idle") && (
