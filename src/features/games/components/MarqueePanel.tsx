@@ -71,6 +71,16 @@ export function MarqueePanel({ token, saved, fields }: { token: string; saved: M
               </select>
               <span className="text-xs font-normal text-muted-foreground">A field here puts the full name on the reels, with this under it and on the winner.</span>
             </label>
+            <label className="flex items-center justify-between gap-3 text-sm font-bold">
+              Show the title and prize
+              <input type="checkbox" className="size-5" checked={look.heading} onChange={(e) => setLook({ ...look, heading: e.target.checked })} />
+            </label>
+            <p className="-mt-3 text-xs text-muted-foreground">Off when the background picture already names the prize.</p>
+            <label className="flex items-center justify-between gap-3 text-sm font-bold">
+              Keep winners on the machines
+              <input type="checkbox" className="size-5" checked={look.hold} onChange={(e) => setLook({ ...look, hold: e.target.checked })} />
+            </label>
+            <p className="-mt-3 text-xs text-muted-foreground">Slot machine only: the winners stay on the reels instead of moving to the winners list.</p>
             {SLIDERS.map(({ key, label, unit }) => (
               <label key={key} className="grid grid-cols-[1fr_auto] gap-1.5 text-sm font-bold">
                 <span>{label}</span>
@@ -79,7 +89,8 @@ export function MarqueePanel({ token, saved, fields }: { token: string; saved: M
                   value={look[key]} onChange={(e) => setLook({ ...look, [key]: Number(e.target.value) })} />
               </label>
             ))}
-            <Button variant="outline" disabled={sameMarquee(look, { ...MARQUEE_DEFAULT, on: true, detail: look.detail })} onClick={() => setLook({ ...MARQUEE_DEFAULT, on: true, detail: look.detail })}>
+            <Button variant="outline" disabled={sameMarquee(look, { ...MARQUEE_DEFAULT, on: true, detail: look.detail, heading: look.heading, hold: look.hold })}
+              onClick={() => setLook({ ...MARQUEE_DEFAULT, on: true, detail: look.detail, heading: look.heading, hold: look.hold })}>
               Reset layout
             </Button>
           </>

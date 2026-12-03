@@ -30,3 +30,18 @@ picked, flown to the middle, tremble and turn.
   first on every face. Name, email and phone
   fields are never offered and never shown, whatever is stored (`ledDetailField`, checked again on the server).
   Marquee only: the 3D look keeps the short LED name (D273, D365).
+
+## D1053: slide backgrounds (3 Dec)
+
+For the UOB IH2 deck's lucky draw slides, where the machines stand in for the slide's own table of names.
+
+- **"Show the title and prize"** (key `heading`, default on). Off hides the game title and prize pill over the machines
+  and cards, for a background slide that already names the prize. A stored row without the key keeps showing it.
+- **"Keep winners on the machines"** (key `hold`, default off). Slot machine only: in `draw_reveal` the reels keep the
+  winners lit instead of moving on to the winners list after `MARQUEE_HOLD_MS`. The server sends every winner again
+  as `targets` in the reveal when it is on (public by then), so a reloaded screen and a "Not here" redraw (the
+  replacement plus the kept winners) still show them all on reels.
+- **The picture at full strength under the marquee.** The Backdrop's 35% black veil is left off whenever the marquee
+  look is on; the host's "Darken background" slider still darkens. Over a picture or video the ambient canvas leaves out
+  its drifting flares and resting motes, which hazed the picture; the motes still stream in to a card gathering light,
+  and a win's sparks, spotlight and confetti still play. The Theme look is unchanged.

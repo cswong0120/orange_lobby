@@ -14,12 +14,12 @@ describe("readMarquee (D1051)", () => {
 
   it("keeps a saved layout, rounded", () => {
     expect(readMarquee({ on: true, size: 120.4, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon" }))
-      .toEqual({ on: true, size: 120, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon", detail: null });
+      .toEqual({ on: true, size: 120, spacing: 40, x: -10, y: 5, dim: 30, frame: "neon", detail: null, heading: true, hold: false });
   });
 
   it("clamps out-of-range numbers and reads bad values as the default", () => {
     const m = readMarquee({ on: "yes", size: 999, spacing: -5, x: Number.NaN, y: "10", dim: 100, frame: "rainbow" });
-    expect(m).toEqual({ on: false, size: 160, spacing: 0, x: 0, y: 0, dim: 80, frame: "classic", detail: null });
+    expect(m).toEqual({ on: false, size: 160, spacing: 0, x: 0, y: 0, dim: 80, frame: "classic", detail: null, heading: true, hold: false });
   });
 
   it("compares every field", () => {
@@ -104,5 +104,18 @@ describe("the line under each name (D1051)", () => {
     expect(ledDetailField({ key: "email", type: "text" })).toBe(false);
     expect(ledDetailField({ key: "phone", type: "phone" })).toBe(false);
     expect(ledDetailField({ key: "mobile", type: "phone" })).toBe(false);
+  });
+});
+
+describe("title and winners switches (D1053)", () => {
+  it("shows the heading and moves on to the winners list unless switched", () => {
+    expect(readMarquee({})).toMatchObject({ heading: true, hold: false });
+    expect(readMarquee({ heading: false, hold: true })).toMatchObject({ heading: false, hold: true });
+    // Only a real false hides the heading, only a real true holds: a stored row with junk keeps today's look.
+    expect(readMarquee({ heading: "no", hold: "yes" })).toMatchObject({ heading: true, hold: false });
+  });
+  it("count in comparing two looks", () => {
+    expect(sameMarquee(MARQUEE_DEFAULT, { ...MARQUEE_DEFAULT, heading: false })).toBe(false);
+    expect(sameMarquee(MARQUEE_DEFAULT, { ...MARQUEE_DEFAULT, hold: true })).toBe(false);
   });
 });

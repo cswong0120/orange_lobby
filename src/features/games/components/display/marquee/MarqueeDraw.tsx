@@ -48,13 +48,17 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   // mid-reveal never saw it, and goes straight to the winner card.
   const [spin, setSpin] = useState<{ key: string; endsAt: number; reels: number } | null>(null);
   if (s.phase === "draw_spinning" && s.endsAt !== null && spin?.key !== s.key) setSpin({ key: s.key, endsAt: s.endsAt, reels: Math.max(1, d.targets?.length ?? 1) });
-  const holding = s.phase === "draw_reveal" && spin !== null && now < spin.endsAt + MARQUEE_HOLD_MS && (d.winners?.length ?? 0) > 0;
+  // A slot draw set to keep its winners on the machines (D1053) never moves on to the winners list: the reveal sends
+  // every winner again as targets, so the machines hold them all, however this screen got here.
+  const kept = s.phase === "draw_reveal" && !isCards && m.hold ? d.targets ?? [] : [];
+  const holding = kept.length > 0
+    || (s.phase === "draw_reveal" && spin !== null && now < spin.endsAt + MARQUEE_HOLD_MS && (d.winners?.length ?? 0) > 0);
 
   const slots = d.cards?.slots ?? [];
   const cardsLeft = slots.filter((c) => !c.taken).length;
   const deck = isCards && (s.phase === "draw_card_pick" || s.phase === "draw_card_reveal");
   const machine = !deck && (s.phase !== "draw_reveal" || holding) && !(isCards && s.phase === "draw_ready" && d.cards && cardsLeft === 0);
-  const count = s.phase === "draw_spinning" ? Math.max(1, d.targets?.length ?? 1) : holding ? spin!.reels : 1;
+  const count = s.phase === "draw_spinning" ? Math.max(1, d.targets?.length ?? 1) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
   // A card round's waiting reel shows "?" on every face; every other reel turns through names.
   const waiting = isCards && s.phase === "draw_ready";
 
@@ -124,10 +128,10 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
 
   useEffect(() => {
     if (keyed) return;
-    const show = createAmbient(canvas.current!, false);
+    const show = createAmbient(canvas.current!, false, pictured);
     ambient.current = show;
     return () => show.stop();
-  }, [keyed]);
+  }, [keyed, pictured]);
 
   const setLights = (on: string, off: string) => live(cabs.current).forEach((cab) => { cab.classList.remove(off); cab.classList.add(on); });
   const spotAt = (x: number, y: number, opacity: number) => {
@@ -201,6 +205,8 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     if (s.phase === "draw_ready") return rest();
     // A card round's participant, held on the machine; a reload lands straight there.
     if (s.phase === "draw_card_landed" && shown.current.length === 0) landed((d.targets ?? []).map(labelOf), false);
+    // Kept winners: every one lit on its reel (still spinning ones land on their own and light up then).
+    if (kept.length > 0 && !busy.current) landed(kept.map(labelOf), false);
   });
   useEffect(() => step(), [s.key]);
 
@@ -218,7 +224,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
         <Winners state={state} />
       ) : (
         <>
-          {(heading || prize) && !done && (
+          {m.heading && (heading || prize) && !done && (
             // Faded while a card is turned, so the card in the middle stands clear of the title behind it.
             <header className={css.head} style={{ opacity: s.phase === "draw_card_reveal" ? 0 : 1, transition: "opacity 0.6s" }}>
               {heading && <h1 className={css.title}>{heading}</h1>}

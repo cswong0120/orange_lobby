@@ -17,11 +17,16 @@ export const MARQUEE_FRAME_LABELS: Record<MarqueeFrame, string> = {
  * `detail` is an attendee field key: when set, the reels show each person's full name with that field (a department,
  * say) under it, and the winner shows it too. Null keeps the short LED name. Only a field `ledDetailField` allows
  * is ever shown, whatever is stored.
+ * `heading` false hides the game title and prize over the machines, for a background slide that has its own
+ * (D1053). `hold` keeps a slot draw's winners on the machines instead of moving to the winners list (D1053).
  */
-export type Marquee = { on: boolean; size: number; spacing: number; x: number; y: number; dim: number; frame: MarqueeFrame; detail: string | null };
+export type Marquee = {
+  on: boolean; size: number; spacing: number; x: number; y: number; dim: number; frame: MarqueeFrame; detail: string | null;
+  heading: boolean; hold: boolean;
+};
 type Measure = "size" | "spacing" | "x" | "y" | "dim";
 
-export const MARQUEE_DEFAULT: Marquee = { on: false, size: 100, spacing: 28, x: 0, y: 0, dim: 0, frame: "classic", detail: null };
+export const MARQUEE_DEFAULT: Marquee = { on: false, size: 100, spacing: 28, x: 0, y: 0, dim: 0, frame: "classic", detail: null, heading: true, hold: false };
 
 /** A field the LED may show under a name: never a name, email or phone number. */
 export const ledDetailField = (f: { key: string; type: string }) =>
@@ -46,7 +51,10 @@ export function readMarquee(raw: unknown): Marquee {
   };
   const frame = MARQUEE_FRAMES.find((f) => f === input.frame) ?? MARQUEE_DEFAULT.frame;
   const detail = typeof input.detail === "string" && /^[\w-]{1,64}$/.test(input.detail) ? input.detail : null;
-  return { on: input.on === true, size: read("size"), spacing: read("spacing"), x: read("x"), y: read("y"), dim: read("dim"), frame, detail };
+  return {
+    on: input.on === true, size: read("size"), spacing: read("spacing"), x: read("x"), y: read("y"), dim: read("dim"), frame, detail,
+    heading: input.heading !== false, hold: input.hold === true,
+  };
 }
 
 /** Whether the LED draws this draw in the marquee look: switched on, and a slot machine or card round. */
@@ -54,7 +62,8 @@ export const usesMarquee = (d: { format: string; marquee: Marquee } | null) =>
   !!d && d.marquee.on && (d.format === "slot" || d.format === "cards");
 
 export const sameMarquee = (a: Marquee, b: Marquee) =>
-  a.on === b.on && a.size === b.size && a.spacing === b.spacing && a.x === b.x && a.y === b.y && a.dim === b.dim && a.frame === b.frame && a.detail === b.detail;
+  a.on === b.on && a.size === b.size && a.spacing === b.spacing && a.x === b.x && a.y === b.y && a.dim === b.dim && a.frame === b.frame && a.detail === b.detail &&
+  a.heading === b.heading && a.hold === b.hold;
 
 /** Columns for `n` machines: one row up to three, then as square as reads well on a wide screen. */
 export const columnsFor = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5);

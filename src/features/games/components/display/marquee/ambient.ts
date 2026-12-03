@@ -31,7 +31,9 @@ function sprite(rgb: string) {
   return c
 }
 
-export function createAmbient(canvas: HTMLCanvasElement, light: boolean): Ambient {
+// `clear` (over the draw's own picture, D1053) leaves out the drifting flares and resting motes, which haze the picture;
+// a card's pull and the sparks and streaks of a win still play.
+export function createAmbient(canvas: HTMLCanvasElement, light: boolean, clear = false): Ambient {
   const ctx = canvas.getContext("2d")!
   const dpr = Math.min(2, devicePixelRatio || 1)
   const sprites = TINTS.map(sprite)
@@ -77,14 +79,15 @@ export function createAmbient(canvas: HTMLCanvasElement, light: boolean): Ambien
     ctx.globalCompositeOperation = light ? "source-over" : "lighter"
 
     // Three big flares wandering slowly round the room.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (clear ? 0 : 3); i++) {
       const x = W * (0.5 + 0.4 * Math.sin(t * 0.07 + i * 2.1))
       const y = H * (0.5 + 0.34 * Math.cos(t * 0.05 + i * 2.7))
       ctx.globalAlpha = (light ? 0.14 : 0.11) * (0.6 + e * 0.5)
       stamp(i === 1 ? 2 : 0, x, y, vmin * (1 + 0.3 * Math.sin(t * 0.11 + i)))
     }
 
-    for (const m of motes) {
+    // Over a picture the motes only come out to be drawn in to a card gathering light.
+    for (const m of clear && !pullAt ? [] : motes) {
       // Each mote eases towards its drift (up, swaying); a pull adds a steady tug towards the point.
       let ax = (Math.sin(t * m.tw + m.ph) * 0.15 - m.vx) * 0.05
       let ay = (-m.drift * (0.3 + e * 1.4) - m.vy) * 0.05

@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import type { DisplayState } from "../../wire";
 import type { Synth } from "../../sound";
 import { DEFAULT_BACKGROUND } from "../../background";
+import { usesMarquee } from "../../marquee";
 import { gameFont } from "../../font";
 import { Backdrop } from "./Backdrop";
 import { useSoundCues } from "./useSoundCues";
@@ -69,7 +70,7 @@ export function DisplayView({ state, offset, synth }: { state: DisplayState; off
   }
   return (
     <div className={`${gameFont.variable} relative h-full w-full`} style={{ "--brand": state.event.colour } as React.CSSProperties}>
-      <Backdrop look={look} onFail={() => setFailed(state.look.url)} />
+      <Backdrop look={look} veiled={!usesMarquee(state.draw)} onFail={() => setFailed(state.look.url)} />
       {webgl && <Layer3D state={state} offset={offset} synth={synth} theme={look.kind === "theme"} onLost={() => window.location.reload()} />}
       <div className="absolute inset-0"><Screen state={state} offset={offset} synth={synth} /></div>
       {look.kind === "theme" && !idle && state.event.logoUrl && (

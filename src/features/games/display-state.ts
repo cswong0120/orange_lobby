@@ -197,8 +197,12 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     sample: seededOrder(shown, `${stage.run_id}:${stage.version}`).slice(0, 40).map((a) => reelPerson(a.id)),
     // The display link learns who the reels land on when the spin starts (D312). Phones never do.
     // A card round's landed reel keeps showing its participant, public by then.
+    // A slot draw that keeps its winners on the machines (D1053) gets them all again in the reveal, public by then,
+    // so a reloaded screen or a "Not here" redraw still shows every winner on a reel.
     targets: stage.phase === "draw_spinning" && spun ? spun.newIds.map(winnerOnReel)
-      : landed && spun ? spun.winnerIds.slice(0, 1).map(winnerOnReel) : null,
+      : landed && spun ? spun.winnerIds.slice(0, 1).map(winnerOnReel)
+      : stage.phase === "draw_reveal" && spun && format === "slot" && game.config.marquee.on && game.config.marquee.hold
+        ? spun.winnerIds.map(winnerOnReel) : null,
     spinMs: extra.spinMs,
     quick: extra.quick,
     wheel: format === "wheel" && (stage.phase === "draw_ready" || stage.phase === "draw_spinning") ? people(shown, tags) : null,
