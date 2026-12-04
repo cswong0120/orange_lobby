@@ -32,6 +32,11 @@ export type RegistrationQuestion = {
   decimals?: number;
   /** D395, file questions only: a public picture of what a good upload looks like. */
   sample_url?: string;
+  /**
+   * D1058, choice questions only: a picture for some or all of the choices, keyed by the choice's
+   * own text. Only how a choice looks; the answer stored is still the choice's text.
+   */
+  option_images?: Record<string, string>;
 };
 
 export type Event = {

@@ -54,14 +54,14 @@ describe("questionFormEntries", () => {
   });
 
   it("gives a new question the key its label makes, the same rule keyFor states", () => {
-    const fresh = { key: "", label: "Before photo", type: "file" as const, required: true, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "" };
+    const fresh = { key: "", label: "Before photo", type: "file" as const, required: true, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "", optionImages: {} };
     expect(read(questionFormEntries([fresh]))[0].key).toBe("before_photo");
     expect(keyFor("Before photo")).toBe("before_photo");
   });
 
   it("numbers questions in their on-screen order and drops unlabelled drafts", () => {
     const drafts = saved.map(draftFrom).reverse();
-    drafts.splice(1, 0, { key: "", label: "", type: "text", required: false, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "" });
+    drafts.splice(1, 0, { key: "", label: "", type: "text", required: false, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "", optionImages: {} });
     expect(read(questionFormEntries(drafts)).map((q) => q.key)).toEqual(["target_kg", "track", "goal"]);
   });
 });
@@ -110,5 +110,28 @@ describe("a file question's sample photo (D395)", () => {
 
   it("must be a web link", () => {
     expect(() => questionsFromForm(fields([["q_1_label", "Receipt"], ["q_1_type", "file"], ["q_1_sample", "javascript:alert(1)"]]), FORM_QUESTION_TYPES, 20)).toThrow(/sample/);
+  });
+});
+
+describe("choice photos (D1058)", () => {
+  const PHOTO = "https://example.supabase.co/storage/v1/object/public/event-media/o/e/activity-1.webp";
+  const fields = (rows: [string, string][]) => { const m = new Map(rows); return (k: string) => m.get(k) ?? null; };
+
+  it("round-trips through the card editor", () => {
+    const original: RegistrationQuestion = { key: "best_dressed_male", label: "Best Dressed Male", type: "select", required: true, options: ["Ali", "Ben"], option_images: { Ali: PHOTO } };
+    expect(read(questionFormEntries([draftFrom(original)]))[0]).toEqual(original);
+  });
+  it("drops photos of choices that were renamed or removed, and keeps none when none are left", () => {
+    const q = questionsFromForm(fields([["q_1_label", "Vote"], ["q_1_type", "select"], ["q_1_options", "Ali, Ben"], ["q_1_option_images", JSON.stringify({ Ali: PHOTO, Old: PHOTO })]]), FORM_QUESTION_TYPES, 20);
+    expect(q[0].option_images).toEqual({ Ali: PHOTO });
+    const none = questionsFromForm(fields([["q_1_label", "Vote"], ["q_1_type", "select"], ["q_1_options", "Ali"], ["q_1_option_images", JSON.stringify({ Old: PHOTO })]]), FORM_QUESTION_TYPES, 20);
+    expect(none[0]).not.toHaveProperty("option_images");
+  });
+  it("keeps photos off other question types", () => {
+    const q = questionsFromForm(fields([["q_1_label", "Pick"], ["q_1_type", "multi"], ["q_1_options", "Ali"], ["q_1_option_images", JSON.stringify({ Ali: PHOTO })]]), FORM_QUESTION_TYPES, 20);
+    expect(q[0]).not.toHaveProperty("option_images");
+  });
+  it("refuses a photo that is not a web link", () => {
+    expect(() => questionsFromForm(fields([["q_1_label", "Vote"], ["q_1_type", "select"], ["q_1_options", "Ali"], ["q_1_option_images", JSON.stringify({ Ali: "javascript:alert(1)" })]]), FORM_QUESTION_TYPES, 20)).toThrow(/web link/);
   });
 });

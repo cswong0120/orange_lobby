@@ -27,6 +27,8 @@ const schemaFor = (allowed: readonly QuestionType[]) => z.object({
   decimals: z.number().int().min(0).max(4).optional(),
   // D395: shown to attendees as a link and an <img>, so only ever a web address.
   sample_url: z.string().regex(/^https?:\/\//, "sample must be a web link").optional(),
+  // D1058: drawn as an <img> on the attendee's form, so only ever a web address.
+  option_images: z.record(z.string(), z.string().regex(/^https?:\/\//, "a choice photo must be a web link")).optional(),
 }).refine((q) => (q.type !== "select" && q.type !== "multi") || (q.options && q.options.length > 0), { message: "select questions need options" })
   .refine((q) => q.min === undefined || q.max === undefined || q.min <= q.max, { message: "the smallest number allowed is above the largest" });
 

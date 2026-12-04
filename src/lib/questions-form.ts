@@ -29,6 +29,8 @@ export function questionsFromForm(
       : {};
     // D395: a sample belongs to a file question only, so switching the type away drops it.
     const sample = type === "file" ? t(`q_${n}_sample`) : "";
+    // D1058: a photo belongs to a choice question's own choices; a renamed or removed choice drops its photo.
+    const photos = type === "select" ? optionImagesFrom(t(`q_${n}_option_images`), options) : null;
     raw.push({
       key, label, type, required: get(`q_${n}_required`) === "on",
       ...(type === "select" || type === "multi" ? { options } : {}),
@@ -36,9 +38,19 @@ export function questionsFromForm(
       ...(showKey && showValue ? { show_when: { key: keyFor(showKey), includes: showValue } } : {}),
       ...limits,
       ...(sample ? { sample_url: sample } : {}),
+      ...(photos ? { option_images: photos } : {}),
     });
   }
   return parseQuestions(raw, allowed);
+}
+
+/** The posted choice photos (JSON, choice text to link), kept for choices that still exist; null for none. */
+function optionImagesFrom(posted: string, options: string[]): Record<string, string> | null {
+  let raw: unknown;
+  try { raw = JSON.parse(posted || "{}"); } catch { return null; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const kept = Object.entries(raw).filter(([o, url]) => options.includes(o) && typeof url === "string" && url.trim() !== "");
+  return kept.length ? Object.fromEntries(kept) : null;
 }
 
 /** How a key is derived: from a typed key, or from the label when there is none. One rule, shared with the question cards. */
@@ -63,6 +75,8 @@ export type QuestionDraft = {
   decimals: string;
   /** D395, file questions only: the sample picture's link, "" for none. */
   sample: string;
+  /** D1058, choice questions only: choice text to its photo's link. */
+  optionImages: Record<string, string>;
 };
 
 export function draftFrom(q: RegistrationQuestion): QuestionDraft {
@@ -71,6 +85,7 @@ export function draftFrom(q: RegistrationQuestion): QuestionDraft {
     description: q.description ?? "", showKey: q.show_when?.key ?? "", showValue: q.show_when?.includes ?? "",
     min: q.min?.toString() ?? "", max: q.max?.toString() ?? "", decimals: q.decimals?.toString() ?? "",
     sample: q.sample_url ?? "",
+    optionImages: q.option_images ?? {},
   };
 }
 
@@ -89,7 +104,7 @@ export function questionFormEntries(drafts: QuestionDraft[]): [string, string][]
     out.push([`q_${n}_options`, d.options.join(", ")], [`q_${n}_description`, d.description]);
     out.push([`q_${n}_show_key`, d.showKey], [`q_${n}_show_value`, d.showValue]);
     out.push([`q_${n}_min`, d.min], [`q_${n}_max`, d.max], [`q_${n}_decimals`, d.decimals]);
-    out.push([`q_${n}_sample`, d.sample]);
+    out.push([`q_${n}_sample`, d.sample], [`q_${n}_option_images`, JSON.stringify(d.optionImages)]);
   });
   return out;
 }

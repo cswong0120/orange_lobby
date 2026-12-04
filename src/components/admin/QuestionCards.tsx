@@ -16,7 +16,7 @@ const input = "h-9 w-full rounded-md border border-input bg-transparent px-3 tex
 const TYPE_LABELS: Record<QuestionType, string> = { text: "Text", phone: "Phone", number: "Number", select: "Choice", multi: "Tick boxes", textarea: "Long text", file: "File" };
 
 type Card = QuestionDraft & { id: number };
-const blank = (): QuestionDraft => ({ key: "", label: "", type: "text", required: false, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "" });
+const blank = (): QuestionDraft => ({ key: "", label: "", type: "text", required: false, options: [], description: "", showKey: "", showValue: "", min: "", max: "", decimals: "", sample: "", optionImages: {} });
 
 /**
  * The one question editor (D174, D243), for the registration form and for a submission
@@ -71,7 +71,7 @@ export function QuestionCards({ questions, types, max, uploadImage, standard = {
           const earlier = cards.slice(0, i).filter((e) => e.label.trim());
           const target = earlier.find((e) => keyFor(e.key || e.label) === c.showKey);
           const rule = c.key ? standard[c.key] : undefined;
-          const summary = [rule ? "always asked" : null, rule?.types.length === 1 ? rule.typeLabel : TYPE_LABELS[c.type], c.required ? "required" : null, c.showKey ? "conditional" : null, c.type === "file" && c.sample ? "sample" : null].filter(Boolean).join(" · ");
+          const summary = [rule ? "always asked" : null, rule?.types.length === 1 ? rule.typeLabel : TYPE_LABELS[c.type], c.required ? "required" : null, c.showKey ? "conditional" : null, c.type === "file" && c.sample ? "sample" : null, c.type === "select" && Object.keys(c.optionImages).length ? "photos" : null].filter(Boolean).join(" · ");
           return (
             <li key={c.id} className={`rounded-lg border ${expanded ? "border-primary/50" : "border-border"}`}>
               <div className="flex items-center gap-1 px-2 py-1.5">
@@ -119,6 +119,17 @@ export function QuestionCards({ questions, types, max, uploadImage, standard = {
                         onChange={(e) => update(c.id, { options: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
                       <span className="text-xs text-muted-foreground">One per line. A choice can’t contain a comma.</span></label>
                   )}
+                  {c.type === "select" && uploadImage && c.options.length > 0 && (
+                    <div className="grid gap-2 text-sm">
+                      <span className="font-bold">Choice photos (optional)</span>
+                      {c.options.map((o) => (
+                        <ImagePicker key={o} label={`Photo for ${o}`} caption={o} url={c.optionImages[o] ?? ""} upload={uploadImage}
+                          addLabel="Add photo" replaceLabel="Replace photo"
+                          onChange={(url) => update(c.id, { optionImages: withPhoto(c.optionImages, o, url) })} />
+                      ))}
+                      <span className="text-xs text-muted-foreground">With any photo added, people pick by tapping a photo card instead of a dropdown. Renaming a choice drops its photo.</span>
+                    </div>
+                  )}
                   {c.type === "number" && (
                     <div className="flex flex-wrap gap-4">
                       {([["min", "Smallest allowed"], ["max", "Largest allowed"], ["decimals", "Decimal places"]] as const).map(([k, label]) => (
@@ -129,7 +140,12 @@ export function QuestionCards({ questions, types, max, uploadImage, standard = {
                     </div>
                   )}
                   {c.type === "file" && uploadImage && (
-                    <SamplePicker url={c.sample} upload={uploadImage} onChange={(sample) => update(c.id, { sample })} />
+                    <div className="grid gap-1.5 text-sm">
+                      <span className="font-bold">Sample photo (optional)</span>
+                      <ImagePicker label="Sample photo" url={c.sample} upload={uploadImage} addLabel="Add sample" replaceLabel="Replace sample"
+                        onChange={(sample) => update(c.id, { sample })} />
+                      <span className="text-xs text-muted-foreground">An example of what to upload. People can open it from the form before they pick their own file.</span>
+                    </div>
                   )}
                   <label className="grid gap-1.5 text-sm"><span className="font-bold">Help text (optional)</span>
                     <input value={c.description} onChange={(e) => update(c.id, { description: e.target.value })} className={input} /></label>
@@ -180,13 +196,23 @@ export function QuestionCards({ questions, types, max, uploadImage, standard = {
   );
 }
 
+/** A choice's photo set, or taken away when `url` is "". */
+function withPhoto(photos: Record<string, string>, option: string, url: string): Record<string, string> {
+  const next = { ...photos };
+  if (url) next[option] = url;
+  else delete next[option];
+  return next;
+}
+
 /**
- * A file question's sample picture (D395): what a good upload looks like, which attendees can
- * open from the form. The picture goes up the moment it is picked, the way an image in the
- * description editor does, and only its link rides the form, so Save keeps it or not along with
- * everything else on the card.
+ * One picture on a card: a file question's sample (D395) or a choice's photo (D1058). The picture
+ * goes up the moment it is picked, the way an image in the description editor does, and only its
+ * link rides the form, so Save keeps it or not along with everything else on the card.
  */
-function SamplePicker({ url, upload, onChange }: { url: string; upload: UploadImage; onChange: (url: string) => void }) {
+function ImagePicker({ label, caption, url, upload, onChange, addLabel, replaceLabel }: {
+  /** What the picker is for, read by screen readers; `caption` is shown in front of it. */
+  label: string; caption?: string; url: string; upload: UploadImage; onChange: (url: string) => void; addLabel: string; replaceLabel: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,29 +239,27 @@ function SamplePicker({ url, upload, onChange }: { url: string; upload: UploadIm
   }
 
   return (
-    <div className="grid gap-1.5 text-sm">
-      <span className="font-bold">Sample photo (optional)</span>
+    <div className="grid gap-1">
       <div className="flex flex-wrap items-center gap-2">
+        {caption && <span className="w-36 truncate font-medium">{caption}</span>}
         {url && (
-          <a href={url} target="_blank" rel="noreferrer" aria-label="Open the sample photo" className="shrink-0">
+          <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${label}`} className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt="" className="size-14 rounded-md border border-border bg-muted object-contain" />
           </a>
         )}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? <Spinner /> : <ImageUp aria-hidden />}
-          {url ? "Replace sample" : "Add sample"}
+          {url ? replaceLabel : addLabel}
         </Button>
         {url && !busy && (
           <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => onChange("")}>
             <Trash2 aria-hidden />Remove
           </Button>
         )}
-        <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Sample photo" onChange={(e) => void choose(e.target.files?.[0])} />
+        <input ref={input} type="file" accept={IMAGE_ACCEPT} className="sr-only" tabIndex={-1} aria-label={label} onChange={(e) => void choose(e.target.files?.[0])} />
       </div>
-      {error
-        ? <span className="text-xs text-destructive">{error}</span>
-        : <span className="text-xs text-muted-foreground">An example of what to upload. People can open it from the form before they pick their own file.</span>}
+      {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   );
 }

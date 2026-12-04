@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Check, UserRound } from "lucide-react";
 import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT, UPLOAD_TOO_BIG } from "@/lib/storage";
 import { shrinkImage } from "@/lib/shrink-image";
 import { isQuestionShown } from "@/lib/show-when";
@@ -10,6 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet } from "@/com
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useLang, useT, type Dict } from "@/features/language/client";
 import { PhoneInput } from "@/components/portal/PhoneInput";
+import { EventImage } from "@/components/ui/event-image";
 
 const inputClass = "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 
@@ -49,6 +51,7 @@ async function prepareFile(input: HTMLInputElement, preparing: string) {
  */
 function renderQuestion(q: RegistrationQuestion, current: string, d: Dict["submission"]) {
   const id = `q-${q.key}`;
+  if (hasPhotos(q)) return <PhotoChoice q={q} current={current} />;
   if (q.type === "select") {
     return (
       <select id={id} name={q.key} required={q.required} defaultValue={current} className={inputClass}>
@@ -84,6 +87,37 @@ function renderQuestion(q: RegistrationQuestion, current: string, d: Dict["submi
   // D370: a limited number question opens the decimal keypad and lets the browser say "at least 1" first.
   const limits = q.type === "number" ? numberInputAttrs(q) : null;
   return <input id={id} name={q.key} type={type} required={q.required} defaultValue={current} className={inputClass} {...limits} />;
+}
+
+const hasPhotos = (q: RegistrationQuestion) => q.type === "select" && Object.keys(q.option_images ?? {}).length > 0;
+
+/**
+ * D1058: a choice question with photos, as cards to tap - a finalist is easier to find by face than
+ * by name in a dropdown. Plain radio buttons under the cards, so the form posts the choice's text
+ * exactly as the dropdown would and the browser's own Required check still applies. A choice
+ * with no photo gets a plain person shape in its place.
+ */
+function PhotoChoice({ q, current }: { q: RegistrationQuestion; current: string }) {
+  const photos = q.option_images ?? {};
+  const id = `q-${q.key}`;
+  return (
+    <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="grid grid-cols-2 gap-3">
+      {q.options!.map((o) => (
+        <label key={o} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 border-border bg-card transition-colors has-checked:border-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+          <input type="radio" name={q.key} value={o} required={q.required} defaultChecked={current === o} className="sr-only" />
+          <span className="relative block aspect-[3/4] w-full bg-muted">
+            {photos[o]
+              ? <EventImage src={photos[o]} fill sizes="(min-width: 640px) 240px, 45vw" className="object-cover" />
+              : <span className="flex size-full items-center justify-center text-muted-foreground"><UserRound aria-hidden className="size-10" /></span>}
+            <span aria-hidden className="absolute top-2 right-2 hidden size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm group-has-checked:flex">
+              <Check className="size-4" strokeWidth={3} />
+            </span>
+          </span>
+          <span className="px-2.5 py-2 text-sm leading-tight font-bold">{o}</span>
+        </label>
+      ))}
+    </div>
+  );
 }
 
 /** D800: the registration form's country picker, its country names in the page's language. */
@@ -158,7 +192,7 @@ export function SubmissionFields({ questions, defaults, fileLinks }: {
           const link = fileLinks && Object.hasOwn(fileLinks, q.key) ? fileLinks[q.key] : undefined;
           return (
             <Field key={q.key}>
-              <FieldLabel id={`q-${q.key}-label`} htmlFor={q.type === "multi" ? undefined : `q-${q.key}`}>
+              <FieldLabel id={`q-${q.key}-label`} htmlFor={q.type === "multi" || hasPhotos(q) ? undefined : `q-${q.key}`}>
                 {q.label}
                 {!q.required && <span className="font-normal text-muted-foreground">{d.optional}</span>}
               </FieldLabel>
