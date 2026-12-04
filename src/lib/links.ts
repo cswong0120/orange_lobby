@@ -88,6 +88,11 @@ export function polaroidWalkinLink(addr: EventAddress, token: string) {
   return addr.domain ? `${hostUrl(addr.domain)}/polaroid/${token}` : `${appBaseUrl()}/e/${addr.slug}/polaroid/${token}`;
 }
 
+/** An open vote link (D1059): the QR on the screen, on the event's own address when it has one. */
+export function openVoteLink(addr: EventAddress, token: string) {
+  return addr.domain ? `${hostUrl(addr.domain)}/vote/${token}` : `${appBaseUrl()}/e/${addr.slug}/vote/${token}`;
+}
+
 /** The LED's polaroid wall (D484). Staff-facing like the display link, so always on the app's own address. */
 export function polaroidWallLink(base: string, token: string) {
   return `${trimSlash(base)}/wall/${token}`;

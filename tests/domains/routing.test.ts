@@ -11,6 +11,9 @@ describe("routeEventPath (D425)", () => {
     for (const s of ["agenda", "info", "plan", "stamps", "announcements"]) expect(r(`/${s}`)).toEqual({ kind: "rewrite", path: `/e/sk2summit/${s}` });
   });
 
+  it("rewrites an open vote link on an event's own address (D1059)", () => {
+    expect(routeEventPath("/vote/abc", "kom")).toEqual({ kind: "rewrite", path: "/e/kom/vote/abc" });
+  });
   it("rewrites the polaroid walk-in link on an event's own address (D481)", () => {
     expect(routeEventPath("/polaroid/abc", "kom")).toEqual({ kind: "rewrite", path: "/e/kom/polaroid/abc" });
   });

@@ -14,6 +14,7 @@ import { AdjustmentsCard, listAdjustments } from "@/features/adjustments";
 import { isWeighOut, listBaselines, ResultsPanel } from "@/features/inbody";
 import { CombinedPanel, pairActivities, pairForActivity, trackRows, TracksAdmin } from "@/features/tracks";
 import { TeamGrid } from "./scoring/TeamGrid";
+import { OpenVoteCard } from "@/features/open-vote";
 import { OpenSwitch } from "@/components/admin/OpenSwitch";
 import { ScheduleOpen } from "../../admin/ScheduleOpen";
 import { submissionsForActivity } from "../../db/activities";
@@ -175,6 +176,11 @@ export async function SubmissionDetail({ ev, activity, requestedDay, tab, week, 
             </form>
           </CardContent>
         </Card>
+      )}
+
+      {/* D1059: a vote (a choice question, not a scored challenge) can take votes from one shared QR. */}
+      {current === "submissions" && !scored && activity.questions.some((q) => q.type === "select") && (
+        <OpenVoteCard ev={ev} activity={activity} portalAnswers={live.map((s) => s.answers)} />
       )}
 
       {current === "submissions" && (
