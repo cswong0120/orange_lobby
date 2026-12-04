@@ -7,7 +7,7 @@ import { answerSplit, inGoingInto, outAt, stillIn } from "./survival";
 import { absentFor, checkedInBy, eligiblePool, nextPrize, poolBeforeDraw, prizeProgress, standingWinners, type CheckinRow, type WinnerRow } from "./draw";
 import { mosaicSurvivors, seededOrder } from "./mosaic";
 import { backgroundOf, ledBackgroundsOf } from "./background";
-import { cardsLeft, cardsView, waitingToPick } from "./cards";
+import { cardsLeft, cardsView, reelOrder, waitingToPick } from "./cards";
 import { tagsFor, type Tag } from "./names";
 import { createMemo } from "./memo";
 import { publicStage } from "./views";
@@ -202,12 +202,16 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
     // A card round's landed reel keeps showing its participant, public by then.
     // A slot draw that keeps its winners on the machines (D1053) gets them all again in the reveal, public by then,
     // so a reloaded screen or a "Not here" redraw still shows every winner on a reel.
-    targets: stage.phase === "draw_spinning" && spun ? byTurn(spun.newIds).map(winnerOnReel)
-      : landed && spun ? byTurn(spun.winnerIds).map(winnerOnReel)
+    // A card round's spin and landed reels show the whole batch in turn order, a redraw's replacement in place (D1056).
+    targets: stage.phase === "draw_spinning" && spun && format === "cards" ? reelOrder(spun.winnerIds, spun.newIds, extra.slot).map(winnerOnReel)
+      : stage.phase === "draw_spinning" && spun ? spun.newIds.map(winnerOnReel)
+      : landed && spun ? reelOrder(spun.winnerIds, spun.newIds, extra.slot).map(winnerOnReel)
       : stage.phase === "draw_reveal" && spun && format === "slot" && game.config.marquee.on && game.config.marquee.hold
         ? spun.winnerIds.map(winnerOnReel) : null,
     spinMs: extra.spinMs,
     quick: extra.quick,
+    batch: format === "cards" && stage.phase === "draw_ready" ? extra.batch : 1,
+    respin: format === "cards" && stage.phase === "draw_spinning" && spun?.newIds.length === 1 ? extra.slot : null,
     wheel: format === "wheel" && (stage.phase === "draw_ready" || stage.phase === "draw_spinning") ? people(shown, tags) : null,
     mosaic: stage.phase === "draw_rounds" && spun && extra.round !== null && extra.rounds !== null
       ? {

@@ -195,8 +195,9 @@ export function overWrite(s: StageRow, question: number): StageWrite {
   return { ...keep(s), phase: "survival_over", phase_data: { question }, phase_ends_at: null };
 }
 
-export function drawReadyWrite(s: StageRow): StageWrite {
-  return { ...keep(s), phase: "draw_ready", phase_data: {}, phase_ends_at: null };
+export function drawReadyWrite(s: StageRow, batch?: number): StageWrite {
+  // A card round set up to draw several at once shows that many waiting machines (D1056).
+  return { ...keep(s), phase: "draw_ready", phase_data: batch && batch > 1 ? { batch } : {}, phase_ends_at: null };
 }
 
 export function raceWindow(s: StageRow): { from: number; until: number } | null {
@@ -269,6 +270,10 @@ export type DrawExtra = {
   rounds: number | null;
   poolAt: number | null;
   cardNo: number | null;
+  /** A card round's ready screen: how many waiting machines, and how many the next spin draws (D1056). */
+  batch: number;
+  /** A card round's "Not here": the machine the replacement spins on; the others keep their names (D1056). */
+  slot: number | null;
 };
 
 export function drawExtra(s: StageRow): DrawExtra {
@@ -281,6 +286,8 @@ export function drawExtra(s: StageRow): DrawExtra {
     rounds: num(s.phase_data.rounds),
     poolAt: at ? Date.parse(at) : null,
     cardNo: num(s.phase_data.card_no),
+    batch: Math.max(1, num(s.phase_data.batch) ?? 1),
+    slot: num(s.phase_data.slot),
   };
 }
 

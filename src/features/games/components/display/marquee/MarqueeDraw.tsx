@@ -58,9 +58,11 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const cardsLeft = slots.filter((c) => !c.taken).length;
   const deck = isCards && (s.phase === "draw_card_pick" || s.phase === "draw_card_reveal");
   const machine = !deck && (s.phase !== "draw_reveal" || holding) && !(isCards && s.phase === "draw_ready" && d.cards && cardsLeft === 0);
-  const count = s.phase === "draw_spinning" || s.phase === "draw_card_landed" ? Math.max(1, d.targets?.length ?? 1) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
-  // A card round's waiting reel shows "?" on every face; every other reel turns through names.
+  // A card round's waiting reels show "?" on every face, one per person the next spin draws (D1056); every other
+  // reel turns through names.
   const waiting = isCards && s.phase === "draw_ready";
+  const count = s.phase === "draw_spinning" || s.phase === "draw_card_landed" ? Math.max(1, d.targets?.length ?? 1)
+    : waiting ? Math.max(1, Math.min(d.batch, cardsLeft)) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
 
   const root = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -155,6 +157,8 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const play = useEffectEvent(async () => {
     const targets = d.targets ?? [];
     const names = targets.map(labelOf);
+    // A card round's "Not here": only the emptied machine spins; the rest keep their people (D1056).
+    const only = d.respin;
     const endsAt = s.endsAt ?? 0;
     const spinMs = d.spinMs ?? 3000;
     const at = Date.now() + offset;
@@ -165,12 +169,13 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     ambient.current?.energy(1.5, 0.6);
     gsap.to(spot.current, { opacity: 0, duration: 0.4, overwrite: true });
     gsap.to(veil.current, { opacity: 0.6, duration: 0.8 });
-    const levers = live(arms.current);
+    const levers = live(arms.current).filter((_, i) => only === null || i === only);
     gsap.timeline().to(levers, { rotationX: 165, duration: 0.25, ease: "power2.in" }).to(levers, { rotationX: 0, duration: 0.7, ease: "back.out(2)" });
     setLights(css.fast, css.won);
     const timings = reelTimings(reels.current.length, endsAt, spinMs);
     const windows = live(wins.current);
     await Promise.all(reels.current.map((reel, i) => {
+      if (only !== null && i !== only) return void reel.show(names[i] ?? { name: "" });
       const t = timings[i];
       const start = t.stopAt - t.spinMs;
       const from = Math.max(at, start);

@@ -1,6 +1,6 @@
 "use server";
 import type { Event } from "@/lib/types";
-import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, CARD_BATCH, cardTurnWrite, voidPendingCards, waitingToPick, secureRandom, forgetGame, readMarquee, setDrawMarquee, setGameLedBackground, ledBackgroundsOf, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
+import { MAX_CARDS, type Game, forgetStage, hostLinkState, liveStage, runFor, forgetPool, poolFor, cardPick, createRun, drawSpin, getGame, listWinners, revealQuestion, voidPendingCard, voidWinner, writeStage, canDo, canReveal, currentQuestion, drawExtra, drawReadyWrite, drawRevealWrite, idleWrite, lobbyWrite, overWrite, questionWrite, QUICK_SPIN_MS, raceStartWrite, raceStopWrite, revealFacts, roundWrite, showCardsWrite, spinFacts, type HostAction, type StageRow, type StageWrite, cardsLeft, dealDeck, CARD_BATCH, cardTurnWrite, voidPendingCards, waitingToPick, setTurn, secureRandom, forgetGame, readMarquee, setDrawMarquee, setGameLedBackground, ledBackgroundsOf, parseGrouping, type Grouping, isOver, drawCount, nextPrize, prizeProgress } from "@/features/games";
 import { eventFields } from "@/lib/attendee-fields";
 import { isValidToken } from "@/lib/tokens";
 import { allow } from "@/lib/ratelimit";
@@ -161,7 +161,13 @@ export async function drawAction(token: string, expected: number, mode: "one" | 
     const left = cardsLeft(run?.deck ?? [], winners, runId);
     if (left === 0) return fail("All cards have been dealt.");
     if ((await poolFor(b.event, game, null, null, runId)).length === 0) return fail("No one left to draw. Check the checkpoint and the categories left out.");
-    picked = await drawSpin({ ...base, prizeNo: null, count: mode === "all" ? Math.min(CARD_BATCH, left) : 1, spinEndsAt: at(spinMs), extra: { cards: true, spin_ms: spinMs } });
+    const count = mode === "all" ? Math.min(drawExtra(b.stage).batch, CARD_BATCH, left) : 1;
+    picked = await drawSpin({ ...base, prizeNo: null, count, spinEndsAt: at(spinMs), extra: { cards: true, spin_ms: spinMs } });
+    // The batch's turns in the order its machines show them (D1056).
+    if (picked && picked.length > 1) {
+      const t0 = Date.now();
+      await Promise.all(picked.map((id, i) => setTurn(game.id, runId, id, new Date(t0 + i).toISOString())));
+    }
   } else {
     const prize = nextPrize(prizeProgress(game.config.prizes, winners));
     if (!prize) return fail("Every prize has been drawn.");
@@ -175,6 +181,17 @@ export async function drawAction(token: string, expected: number, mode: "one" | 
   forgetStage(b.event.id);
   forgetPool(game.id);
   return picked === null ? STALE : { ok: true };
+}
+
+/**
+ * A card round's ready screen set to draw `size` at once, or one at a time again (D1056): the LED shows that many
+ * waiting machines, and the host spins them all together.
+ */
+export async function batchAction(token: string, expected: number, size: number): Promise<HostResult> {
+  const b = await begin(token, expected, "draw");
+  if ("ok" in b) return b;
+  if (b.game?.kind !== "draw" || b.game.config.format !== "cards" || !Number.isInteger(size)) return STALE;
+  return commit(b.event, expected, drawReadyWrite(b.stage, Math.min(Math.max(size, 1), CARD_BATCH)));
 }
 
 /** Next round of a mosaic draw (D315). The press after the last round reveals the winners. */
@@ -267,6 +284,10 @@ export async function redrawAction(token: string, expected: number, attendeeId: 
   const spun = spinFacts(b.stage);
   if (game?.kind !== "draw" || !spun || !isId(attendeeId) || !spun.winnerIds.includes(attendeeId) || !b.stage.run_id || !game.config.checkpoint_id) return STALE;
   const cards = drawExtra(b.stage).cards;
+  // A card round's people in turn order, read before the void: the replacement takes this one's place (D1056).
+  const before = cards ? await listWinners(game.id) : [];
+  const order = cards ? waitingToPick(before, b.stage.run_id).filter((id) => spun.winnerIds.includes(id)) : spun.winnerIds;
+  const turnAt = before.find((w) => w.attendee_id === attendeeId && !w.void && w.run_id === b.stage.run_id)?.drawn_at;
   // A card turn's row may have already picked between begin() and here (another console's
   // card_pick landed first): voidPendingCard only touches a row still pending (card_no and
   // prize_no both null), so a landed pick makes this a no-op rather than voiding their win.
@@ -274,8 +295,8 @@ export async function redrawAction(token: string, expected: number, attendeeId: 
   // D1047: a prize already collected at the counter stays theirs; nobody is redrawn for it.
   else if (!(await voidWinner(game.id, attendeeId))) return fail("Already collected at the counter, so they can't be marked as not here.");
   forgetPool(game.id);
-  // The others drawn with them stay; in a card round, a batch still to pick (D1055).
-  const keep = spun.winnerIds.filter((id) => id !== attendeeId);
+  // The others drawn with them stay; in a card round, a batch still to pick (D1055), in turn order.
+  const keep = order.filter((id) => id !== attendeeId);
   const pool = await poolFor(b.event, game, spun.prizeNo, null, b.stage.run_id);
   if (pool.length === 0) {
     const back = keep.length === 0 ? drawReadyWrite(b.stage)
@@ -290,8 +311,9 @@ export async function redrawAction(token: string, expected: number, attendeeId: 
     eventId: b.event.id, expected, runId: b.stage.run_id, gameId: game.id, prizeNo: spun.prizeNo, count: 1,
     checkpointId: game.config.checkpoint_id, exclude: game.config.exclude_categories,
     // A card round's replacement lands on the reel again (no cards_shown): the host shows the cards once they are up.
-    spinEndsAt: at(ms), keep, extra: { spin_ms: ms, quick: !wheel, ...(cards ? { cards: true } : {}) },
+    spinEndsAt: at(ms), keep, extra: { spin_ms: ms, quick: !wheel, ...(cards ? { cards: true, slot: Math.max(0, order.indexOf(attendeeId)) } : {}) },
   });
+  if (cards && picked?.length === 1 && turnAt) await setTurn(game.id, b.stage.run_id, picked[0], turnAt);
   forgetStage(b.event.id);
   forgetPool(game.id);
   return picked === null ? STALE : { ok: true };

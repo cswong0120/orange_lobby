@@ -259,8 +259,8 @@ describe("draw formats (D315, D317)", () => {
   });
   it("reads the draw extras", () => {
     const at = "2026-10-01T02:00:00.000Z";
-    expect(drawExtra(drawStage("draw_rounds", { round: 1, rounds: 4, pool_at: at, spin_ms: 6000, quick: true, cards: false, card_no: 3 })))
-      .toEqual({ spinMs: 6000, quick: true, cards: false, round: 1, rounds: 4, poolAt: Date.parse(at), cardNo: 3 });
+    expect(drawExtra(drawStage("draw_rounds", { round: 1, rounds: 4, pool_at: at, spin_ms: 6000, quick: true, cards: false, card_no: 3, batch: 5, slot: 2 })))
+      .toEqual({ spinMs: 6000, quick: true, cards: false, round: 1, rounds: 4, poolAt: Date.parse(at), cardNo: 3, batch: 5, slot: 2 });
   });
   it("Next round moves the round on, shows the last round, then goes to the reveal", () => {
     const s = drawStage("draw_rounds", { prize_no: 0, winner_ids: ["a"], round: 2, rounds: 4 });

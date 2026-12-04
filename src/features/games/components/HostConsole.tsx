@@ -13,7 +13,7 @@ import { usePoll, useServerNow } from "./usePoll";
 import { MarqueePanel } from "./MarqueePanel";
 import { LedBackgroundPanel } from "./LedBackgroundPanel";
 import {
-  drawAction, finishAction, idleAction, nextAction, openGameAction, pickCardAction, presentAction, redrawAction,
+  batchAction, drawAction, finishAction, idleAction, nextAction, openGameAction, pickCardAction, presentAction, redrawAction,
   revealAction, roundAction, showCardsAction, startAction, stopAction, type HostResult,
 } from "@/app/host/[token]/actions";
 
@@ -184,7 +184,8 @@ export function HostConsole({ token, initial }: { token: string; initial: HostSt
                   <p className="text-sm text-muted-foreground">{state.draw?.pool ?? 0} eligible</p>
                 </>
               )}
-            <DrawButtons state={state} pending={pending} onDraw={(mode) => run(() => drawAction(token, v, mode))} />
+            <DrawButtons state={state} pending={pending} onDraw={(mode) => run(() => drawAction(token, v, mode))}
+              onBatch={(size) => run(() => batchAction(token, v, size))} />
           </>
         )}
         {(s.phase === "draw_spinning" || s.phase === "draw_reveal" || s.phase === "draw_rounds") && state.hostDraw && (
@@ -268,17 +269,29 @@ function Facts({ rows, empty }: { rows: string[][]; empty?: string }) {
  * The next draw (D279, D310): the next prize in the admin's order, one at a time or all that is
  * left of it. The wheel draws one per spin; a card round draws the next participant.
  */
-function DrawButtons({ state, pending, onDraw }: { state: HostState; pending: boolean; onDraw: (mode: "one" | "all") => void }) {
+function DrawButtons({ state, pending, onDraw, onBatch }: {
+  state: HostState; pending: boolean; onDraw: (mode: "one" | "all") => void; onBatch: (size: number) => void;
+}) {
   const format = state.hostDraw?.format ?? "slot";
   if (format === "cards") {
     const left = state.hostDraw?.cardsLeft ?? 0;
     if (left === 0) return <p className="text-sm font-bold">All cards have been dealt.</p>;
+    // D1055, D1056: "Draw 5 at once" first puts five waiting machines on the LED; the host then spins them together.
+    const batch = Math.min(state.draw?.batch ?? 1, left);
+    if (batch > 1) {
+      return (
+        <>
+          <p className="text-sm">{batch} machines waiting on the screen. They pick one by one after.</p>
+          <Button className={big} disabled={pending} onClick={() => onDraw("all")}>Spin the {batch} machines</Button>
+          <Button variant="outline" disabled={pending} onClick={() => onBatch(1)}>Back to one at a time</Button>
+        </>
+      );
+    }
     return (
       <>
         <Button className={big} disabled={pending} onClick={() => onDraw("one")}>Spin for the next participant</Button>
-        {/* D1055: up to five come up together and pick one by one. */}
         {left > 1 && (
-          <Button className={big} variant="outline" disabled={pending} onClick={() => onDraw("all")}>
+          <Button className={big} variant="outline" disabled={pending} onClick={() => onBatch(CARD_BATCH)}>
             Draw {Math.min(CARD_BATCH, left)} at once — they pick one by one
           </Button>
         )}

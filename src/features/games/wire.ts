@@ -41,6 +41,10 @@ export type DisplayDraw = {
   spinMs: number | null;
   /** A "Not here" redraw's quick reel (D318). */
   quick: boolean;
+  /** Card round, ready screen: how many machines wait, set up to draw that many at once (D1056). */
+  batch: number;
+  /** Card round "Not here": the one machine that spins again; the others hold their names (D1056). */
+  respin: number | null;
   /** Wheel format: every slice, the frozen pool in id order (D314, D316). */
   wheel: Person[] | null;
   /** Mosaic format, in draw_rounds: the frozen pool, and who stands after this round (D315). */

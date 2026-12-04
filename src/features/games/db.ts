@@ -299,6 +299,16 @@ export async function voidPendingCard(gameId: string, attendeeId: string): Promi
   if (error) throw error;
 }
 
+/**
+ * A card round's turn order is drawn_at (listWinners' order) (D1056): a batch is spaced a millisecond apart in the
+ * order its machines show, and a "Not here" replacement takes the time, and so the turn, of the one it replaces.
+ */
+export async function setTurn(gameId: string, runId: string, attendeeId: string, at: string): Promise<void> {
+  const { error } = await serviceClient().from("draw_winners").update({ drawn_at: at })
+    .eq("game_id", gameId).eq("run_id", runId).eq("attendee_id", attendeeId).eq("void", false);
+  if (error) throw error;
+}
+
 /** End game mid-batch (D1055): everyone drawn who has not picked yet, not only the one on stage. */
 export async function voidPendingCards(gameId: string): Promise<void> {
   const { error } = await serviceClient().from("draw_winners").update({ void: true })

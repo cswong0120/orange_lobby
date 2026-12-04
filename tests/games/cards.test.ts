@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsLeft, cardsLeftLabel, cardsView, dealDeck, secureRandom, WAITING_FACE, waitingToPick } from "@/features/games/cards";
+import { cardsLeft, cardsLeftLabel, cardsView, dealDeck, secureRandom, WAITING_FACE, waitingToPick, reelOrder } from "@/features/games/cards";
 import type { PrizeProgress, WinnerRow } from "@/features/games/draw";
 
 const progress = (quantities: number[], given: number[] = []): PrizeProgress[] =>
@@ -78,5 +78,15 @@ describe("waitingToPick (D1055)", () => {
   it("lists this run's drawn people with no card yet, in draw order, leaving out picked, voided and other runs", () => {
     const rows = [win("a", 3, 1), win("b", null, null), win("c", null, null, "r1", true), win("d", null, null, "r0"), win("e", null, null)];
     expect(waitingToPick(rows, "r1")).toEqual(["b", "e"]);
+  });
+});
+
+describe("reelOrder (D1056)", () => {
+  it("puts a Not here replacement on the machine of the one it replaced", () => {
+    // b was sent away from machine 2 (index 1): the kept come first in turn order, then the new one.
+    expect(reelOrder(["a", "c", "d", "x"], ["x"], 1)).toEqual(["a", "x", "c", "d"]);
+  });
+  it("leaves a fresh batch as drawn", () => {
+    expect(reelOrder(["a", "b", "c"], ["a", "b", "c"], null)).toEqual(["a", "b", "c"]);
   });
 });

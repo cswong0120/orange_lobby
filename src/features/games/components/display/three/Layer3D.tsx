@@ -55,7 +55,7 @@ function DrawScene3D({ state, offset, synth }: { state: DisplayState; offset: nu
     const left = d.cards.slots.some((c) => !c.taken);
     if (s.phase === "draw_ready") {
       return left
-        ? <SlotReels key="waiting" still targets={WAITING_REEL} sample={NO_NAMES} endsAt={0} spinMs={QUICK_SPIN_MS} offset={offset} synth={synth} />
+        ? <SlotReels key={`waiting:${d.batch}`} still targets={d.batch > 1 ? Array.from({ length: d.batch }, () => WAITING_FACE) : WAITING_REEL} sample={NO_NAMES} endsAt={0} spinMs={QUICK_SPIN_MS} offset={offset} synth={synth} />
         : null;
     }
     const spin = d.targets?.length ? `turn:${d.targets.map((t) => t.id).join(",")}` : null;

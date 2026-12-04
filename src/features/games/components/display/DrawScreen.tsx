@@ -44,7 +44,7 @@ export function DrawScreen({ state, offset, synth }: { state: DisplayState; offs
     }
     // Layer3D draws the waiting reel ("?" on every face) and the landed one from targets.
     const reel = s.phase === "draw_ready" || (s.phase === "draw_card_landed" && (d.targets?.length ?? 0) > 0);
-    return <Frame>{reel && <ReelFrames count={s.phase === "draw_card_landed" ? d.targets!.length : 1} />}</Frame>;
+    return <Frame>{reel && <ReelFrames count={s.phase === "draw_card_landed" ? d.targets!.length : d.batch} />}</Frame>;
   }
 
   if (s.phase === "draw_ready") {

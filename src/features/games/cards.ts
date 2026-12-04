@@ -69,6 +69,17 @@ export function waitingToPick(winners: WinnerRow[], runId: string): string[] {
   return winners.filter((w) => !w.void && w.run_id === runId && w.card_no === null && w.prize_no === null).map((w) => w.attendee_id);
 }
 
+/**
+ * A card round's machines left to right (D1056): as drawn, with a "Not here" replacement (the spin's one new id) in
+ * the place of the one it replaced. The others are kept in turn order by redrawAction.
+ */
+export function reelOrder(winnerIds: string[], newIds: string[], slot: number | null): string[] {
+  if (slot === null || newIds.length !== 1) return winnerIds;
+  const order = winnerIds.filter((id) => id !== newIds[0]);
+  order.splice(Math.min(slot, order.length), 0, newIds[0]);
+  return order;
+}
+
 export function cardsLeft(deck: number[], winners: WinnerRow[], runId: string): number {
   return Math.max(0, deck.length - takenCards(winners, runId).size);
 }
