@@ -68,15 +68,13 @@ export const sameMarquee = (a: Marquee, b: Marquee) =>
 /** Columns for `n` machines: one row up to three, then as square as reads well on a wide screen. */
 export const columnsFor = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5);
 
-/** The widest a card can be for `n` cards of 5:7 to share a W × H box `gap` apart, and the columns that give it. */
+/** The widest a card can be for `n` cards of 5:7 to share a W × H box `gap` apart. Three or more always sit in two rows,
+ *  the top one the longer by at most one, so the deck stays balanced as cards go (D1057). */
 export function deckFit(n: number, W: number, H: number, gap: number): { width: number; cols: number } {
-  let best = { width: 0, cols: 1 };
-  for (let cols = 1; cols <= Math.max(1, n); cols++) {
-    const rows = Math.ceil(n / cols);
-    const width = Math.min((W - (cols - 1) * gap) / cols, ((H - (rows - 1) * gap) / rows) * (5 / 7));
-    if (width > best.width) best = { width, cols };
-  }
-  return best;
+  const rows = n >= 3 ? 2 : 1;
+  const cols = Math.max(1, Math.ceil(n / rows));
+  const width = Math.min((W - (cols - 1) * gap) / cols, ((H - (rows - 1) * gap) / rows) * (5 / 7));
+  return { width, cols };
 }
 
 /** The picked card trembles in the middle, gathering light, this long before it turns. */

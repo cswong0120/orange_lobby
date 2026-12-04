@@ -67,7 +67,7 @@ describe("marquee layout", () => {
     expect([1, 2, 3, 4, 5, 9, 10, 16, 17].map(columnsFor)).toEqual([1, 2, 3, 2, 3, 3, 4, 4, 5]);
   });
 
-  it("fits cards of 5:7 into the box, choosing the columns that give the widest card", () => {
+  it("fits cards of 5:7 into the box, three or more in two balanced rows", () => {
     const one = deckFit(1, 1000, 700, 20);
     expect(one).toEqual({ width: 500, cols: 1 });
     const ten = deckFit(10, 1766, 648, 24);
@@ -75,6 +75,7 @@ describe("marquee layout", () => {
     expect(ten.cols * ten.width + (ten.cols - 1) * 24).toBeLessThanOrEqual(1766 + 1e-6);
     expect(rows * (ten.width * 7) / 5 + (rows - 1) * 24).toBeLessThanOrEqual(648 + 1e-6);
     expect(ten.cols).toBe(5);
+    expect([2, 3, 7, 8, 9].map((n) => deckFit(n, 1766, 648, 24).cols)).toEqual([2, 2, 4, 4, 5]);
   });
 });
 
