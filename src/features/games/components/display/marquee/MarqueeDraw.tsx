@@ -89,8 +89,9 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const build = useEffectEvent(() => {
     const box = grid.current;
     if (!box || busy.current) return;
-    const single = count === 1;
     const cols = columnsFor(count);
+    // One column (1 to 3 machines, stacked since D1065): each machine as big as a lone one (D1067).
+    const single = cols === 1;
     const rows = Math.ceil(count / cols);
     const gap = m.spacing;
     const [w, h] = [W * 0.92, H * 0.62];
