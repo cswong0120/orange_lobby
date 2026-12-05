@@ -17,17 +17,16 @@ import { createReel, type Label, type Reel } from "./reel";
 const W = 1920;
 const H = 1080;
 // Every machine has the same frame, however many share the screen: `U` sizes the band of bulbs (15U), the housing
-// (5U), and the bulbs themselves. The lever scales with the cabinet; it is LEVER_AT_16 tall at 16px to the em.
+// (5U), and the bulbs themselves. No lever (D1066, the user's call).
 const U = 0.8;
 const FRAME = 40 * U;
-const LEVER_AT_16 = 240;
 const WIND_UP_S = 0.35; // the reel's nudge back before it spins (reel.ts)
 
 const frames = () => new Promise((ready) => requestAnimationFrame(() => requestAnimationFrame(ready)));
 
 /**
  * A slot machine or card round in the marquee look (D1051), from thecohub's lucky draw: one marquee slot machine
- * per winner, its lever pulled and its bulbs chasing as the reels spin, the room dimming, a flash and a spotlight
+ * per winner, its bulbs chasing as the reels spin, the room dimming, a flash and a spotlight
  * as they land. The reels land when the spin ends on the server's clock, as the 3D reels do; they hold the winners
  * a moment, then the winner card comes up. A card round's machine waits with "?" on every face (D317), lands on
  * the participant and holds them until the host shows the cards; the cards are dealt, and the picked one flies to
@@ -69,7 +68,6 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   const cabs = useRef<(HTMLDivElement | null)[]>([]);
   const wins = useRef<(HTMLDivElement | null)[]>([]);
   const bulbs = useRef<(HTMLDivElement | null)[]>([]);
-  const arms = useRef<(HTMLSpanElement | null)[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const ambient = useRef<Ambient | null>(null);
   const veil = useRef<HTMLDivElement>(null);
@@ -96,18 +94,14 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     const rows = Math.ceil(count / cols);
     const gap = m.spacing;
     const [w, h] = [W * 0.92, H * 0.62];
-    // Each row is the cabinet plus the knob's headroom above it (5.5em of the lever, a third of the cabinet).
-    const room = (h - (rows - 1) * gap) / rows / (1 + (5.5 / LEVER_AT_16) * 16);
+    const room = (h - (rows - 1) * gap) / rows;
     const winH = Math.max(48, Math.min(single ? 220 : 150, room - FRAME));
-    const cabH = winH + FRAME;
-    const leverEm = (cabH / LEVER_AT_16) * 16;
-    const cabW = Math.min(single ? 820 : 520, (w - (cols - 1) * gap) / cols - leverEm * 3.75);
+    const cabW = Math.min(single ? 820 : 520, (w - (cols - 1) * gap) / cols);
     box.style.setProperty("--gap", `${gap}px`);
     box.style.setProperty("--u", String(U));
     box.style.setProperty("--cab-w", `${cabW}px`);
     // Rows hold `cols` machines, no more, so four sit two by two rather than three and one.
-    box.style.maxWidth = `${cols * (cabW + leverEm * 3.75) + (cols - 1) * gap + 1}px`;
-    box.style.setProperty("--lever-em", `${leverEm}px`);
+    box.style.maxWidth = `${cols * cabW + (cols - 1) * gap + 1}px`;
     box.style.setProperty("--win-h", `${winH}px`);
     // One big reel shows slices of the names above and below; a small one mostly its own name, so it reads.
     box.style.setProperty("--face-h", `${winH / (single ? 2.1 : 1.45)}px`);
@@ -153,7 +147,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     if (all) spotAt(all.x + all.w / 2, all.y + all.h / 2, 0.85);
   }
 
-  // A new spin: the levers pull, the room dims, and each reel spins to land on its winner when the server says.
+  // A new spin: the room dims, and each reel spins to land on its winner when the server says.
   const play = useEffectEvent(async () => {
     const targets = d.targets ?? [];
     const names = targets.map(labelOf);
@@ -169,8 +163,6 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     ambient.current?.energy(1.5, 0.6);
     gsap.to(spot.current, { opacity: 0, duration: 0.4, overwrite: true });
     gsap.to(veil.current, { opacity: 0.6, duration: 0.8 });
-    const levers = live(arms.current).filter((_, i) => only === null || i === only);
-    gsap.timeline().to(levers, { rotationX: 165, duration: 0.25, ease: "power2.in" }).to(levers, { rotationX: 0, duration: 0.7, ease: "back.out(2)" });
     setLights(css.fast, css.won);
     const timings = reelTimings(reels.current.length, endsAt, spinMs);
     const windows = live(wins.current);
@@ -253,12 +245,6 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
                       <div className={css.win} ref={(el) => void (wins.current[i] = el)} />
                     </div>
                   </div>
-                  <span aria-hidden className={css.lever}>
-                    <span className={css.hub} />
-                    <span className={css.arm} ref={(el) => void (arms.current[i] = el)}>
-                      <span className={css.ball} />
-                    </span>
-                  </span>
                 </div>
               ))}
             </div>

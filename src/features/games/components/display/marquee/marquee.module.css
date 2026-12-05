@@ -34,7 +34,7 @@
 }
 .prize:first-child { margin-top: 0; }
 
-/* The frame presets: the cabinet, its bulbs, the housing round the reel, and the lever's metal and knob. */
+/* The frame presets: the cabinet, its bulbs, the housing round the reel. (Their --metal/--ball values belonged to the lever, removed in D1066.) */
 .classic {
   --cab: linear-gradient(#ff3d3d, #e00010 55%, #c4000e);
   --bulb-a: #fffbe6; --bulb-b: #ffd24a; --bulb-c: #d99a00; --glow: rgb(255 205 70 / 0.85);
@@ -75,9 +75,8 @@
 /* The machines, in rows; a short last row sits in the middle. */
 .machines { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); max-width: 1840px; }
 
-/* One machine. The lever is drawn in ems, so the rig's font size scales it to the cabinet; the top margin keeps
-   the knob, which stands above the cabinet, off the title and the row above. */
-.rig { position: relative; margin: 5.5em 3.75em 0 0; font-size: var(--lever-em); }
+/* One machine: the cabinet alone, no lever (D1066). */
+.rig { position: relative; }
 .cab {
   --dur: 0.9s;
   position: relative;
@@ -156,10 +155,6 @@
 /* A winner in black (D1064): gold was hard to read on the cream reel from the floor. */
 .hit { color: #000; }
 
-.lever { position: absolute; left: calc(100% - 2px); top: 50%; width: 4em; height: 12.5em; margin-top: -11.25em; perspective: 500px; }
-.hub { position: absolute; left: 0; bottom: 0; width: 2.75em; height: 2.5em; border-radius: 0 0.75em 0.75em 0; background: linear-gradient(var(--metal-a), var(--metal-b) 55%, var(--metal-c)); box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.4); }
-.arm { position: absolute; left: 1.875em; bottom: 1.25em; width: 0.6875em; height: 9.375em; border-radius: 0.375em; transform-origin: 50% 100%; background: linear-gradient(90deg, var(--metal-c), var(--metal-a) 40%, var(--metal-b)); }
-.ball { position: absolute; top: -2.375em; left: 50%; width: 2.875em; height: 2.875em; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--ball-a), var(--ball-b) 55%, var(--ball-c)); box-shadow: 0 8px 14px -6px rgb(0 0 0 / 0.5); }
 
 /* The light show (none on a green screen, which must stay one flat colour): the room dimming round the middle, the
    particle canvas, and a spotlight whose rays turn slowly behind what has just won. The flash is on top. */
