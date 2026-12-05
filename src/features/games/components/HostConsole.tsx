@@ -301,6 +301,10 @@ function DrawButtons({ state, pending, onDraw, onBatch }: {
   const next = state.hostDraw?.progress.find((p) => p.remaining > 0);
   if (!next) return <p className="text-sm font-bold">Every prize has been drawn.</p>;
   if (format === "wheel") return <Button className={big} disabled={pending} onClick={() => onDraw("one")}>Spin the wheel for {next.name}</Button>;
+  // A marquee slot draw already shows one machine per unit left (D1062): the only spin is all of them at once.
+  if (format === "slot" && state.draw?.marquee.on) {
+    return <Button className={big} disabled={pending} onClick={() => onDraw("all")}>Spin {next.remaining === 1 ? "the machine" : `the ${next.remaining} machines`} — {next.name}</Button>;
+  }
   const verb = format === "mosaic" ? "Start the rounds" : "Draw";
   return (
     <>
