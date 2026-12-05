@@ -38,6 +38,22 @@ export async function recordVote(row: { eventId: string; activityId: string; vot
   return "ok";
 }
 
+/** D1071: this phone's answers in one vote, or null if it hasn't voted. */
+export async function myVote(activityId: string, voterKey: string): Promise<Record<string, string> | null> {
+  const { data, error } = await votes().select("answers").eq("activity_id", activityId).eq("voter_key", voterKey).maybeSingle();
+  if (error) throw error;
+  return (data?.answers as Record<string, string> | undefined) ?? null;
+}
+
+/** D1071: the live vote's cast-or-change: still one row per phone, its answers replaced. */
+export async function saveVote(row: { eventId: string; activityId: string; voterKey: string; answers: Record<string, string> }): Promise<void> {
+  const { error } = await votes().upsert(
+    { event_id: row.eventId, activity_id: row.activityId, voter_key: row.voterKey, answers: row.answers },
+    { onConflict: "activity_id,voter_key" },
+  );
+  if (error) throw error;
+}
+
 /** Every open-link vote's answers, for the tally. Paged: a ballroom can pass 1,000. */
 export async function openVoteAnswers(activityId: string): Promise<Record<string, string>[]> {
   const rows = await selectAll<{ answers: Record<string, string> }>((from, to) => votes().select("answers").eq("activity_id", activityId).order("created_at").order("id").range(from, to));

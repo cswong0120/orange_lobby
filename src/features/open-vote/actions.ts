@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { allow } from "@/lib/ratelimit";
 import { flashPath } from "@/lib/flash";
 import { validateAnswers } from "@/lib/registration";
-import { recordVote } from "./db";
+import { recordVote, saveVote } from "./db";
 import { voterKey } from "./identity";
 import { liveVoteActivity, lookupVote, voteClosed } from "./context";
 
@@ -52,6 +52,7 @@ export async function castLiveVoteAction(slug: string, activityId: string, fd: F
   const checked = validateAnswers(input, activity.questions);
   if (!checked.ok) redirect(flashPath(path, Object.values(checked.errors)[0] ?? "Please pick one.", "error"));
 
-  const result = await recordVote({ eventId: activity.event_id, activityId: activity.id, voterKey: key, answers: checked.answers });
-  redirect(result === "ok" ? path : flashPath(path, "This phone has already voted.", "error"));
+  // D1071: a second send from this phone replaces its vote, until the host stops or moves on.
+  await saveVote({ eventId: activity.event_id, activityId: activity.id, voterKey: key, answers: checked.answers });
+  redirect(path);
 }

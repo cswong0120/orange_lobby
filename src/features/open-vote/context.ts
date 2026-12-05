@@ -2,7 +2,7 @@ import "server-only";
 import { getEventBySlug } from "@/lib/db/events";
 import { isValidToken } from "@/lib/tokens";
 import type { Activity, Event } from "@/lib/types";
-import { getVoteActivity, hasVoted, liveVoteOf, voteActivityByToken } from "./db";
+import { getVoteActivity, hasVoted, liveVoteOf, myVote, voteActivityByToken } from "./db";
 import { readVoterKey } from "./identity";
 import { canGoLive, openVoteBlocker } from "./lib";
 
@@ -41,7 +41,8 @@ export async function votePage(slug: string, token: string): Promise<VotePage> {
 export type LiveVotePage =
   | { kind: "missing" }
   | { kind: "idle"; event: Event }
-  | { kind: "voted" | "open"; event: Event; activity: Activity };
+  | { kind: "open"; event: Event; activity: Activity }
+  | { kind: "voted"; event: Event; activity: Activity; answers: Record<string, string> };
 
 /**
  * D1068: what the event's vote link shows: the live category's form, "your vote is in", or
@@ -54,7 +55,8 @@ export async function liveVotePage(slug: string): Promise<LiveVotePage> {
   const live = await liveVoteActivity(slug);
   if (!live) return { kind: "idle", event };
   const key = await readVoterKey();
-  return { kind: key && await hasVoted(live.id, key) ? "voted" : "open", event, activity: live };
+  const answers = key ? await myVote(live.id, key) : null;
+  return answers ? { kind: "voted", event, activity: live, answers } : { kind: "open", event, activity: live };
 }
 
 /** The activity live on an event's vote link, or null: none live, or one that can no longer take votes. */
