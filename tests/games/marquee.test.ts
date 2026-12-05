@@ -63,8 +63,8 @@ describe("usesMarquee", () => {
 });
 
 describe("marquee layout", () => {
-  it("puts up to three machines in a row, then squares them up", () => {
-    expect([1, 2, 3, 4, 5, 9, 10, 16, 17].map(columnsFor)).toEqual([1, 2, 3, 2, 3, 3, 4, 4, 5]);
+  it("stacks up to three machines one per row, four two by two, then squares them up", () => {
+    expect([1, 2, 3, 4, 5, 9, 10, 16, 17].map(columnsFor)).toEqual([1, 1, 1, 2, 3, 3, 4, 4, 5]);
   });
 
   it("fits cards of 5:7 into the box, three or more in two balanced rows", () => {

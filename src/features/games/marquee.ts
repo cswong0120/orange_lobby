@@ -65,8 +65,11 @@ export const sameMarquee = (a: Marquee, b: Marquee) =>
   a.on === b.on && a.size === b.size && a.spacing === b.spacing && a.x === b.x && a.y === b.y && a.dim === b.dim && a.frame === b.frame && a.detail === b.detail &&
   a.heading === b.heading && a.hold === b.hold;
 
-/** Columns for `n` machines: one row up to three, then as square as reads well on a wide screen. */
-export const columnsFor = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5);
+/**
+ * Columns for `n` machines: up to three stack one per row (D1065, the user's layout), four sit two by two, then as
+ * square as reads well on a wide screen (five is three over two).
+ */
+export const columnsFor = (n: number) => (n <= 3 ? 1 : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5);
 
 /** The widest a card can be for `n` cards of 5:7 to share a W × H box `gap` apart. Three or more always sit in two rows,
  *  the top one the longer by at most one, so the deck stays balanced as cards go (D1057). */
