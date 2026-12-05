@@ -54,12 +54,12 @@ async function phone(i) {
   stats.idleLoad.push(idleMs);
   if (!idleHtml.includes("Voting opens soon")) return fail(`idle page ${idle.status}`);
 
-  // The page's own watcher: poll every 3 s until the live id shows up.
-  await sleep(Math.random() * 3000);
+  // The page's own watcher: poll every 2 s until the live id shows up.
+  await sleep(Math.random() * 2000);
   for (;;) {
     const r = await fetch(`${page}/live`).then((x) => x.json()).catch(() => null);
     if (r?.live === activity.id) break;
-    await sleep(3000);
+    await sleep(2000);
   }
   stats.detect.push(performance.now() - liveAt);
 

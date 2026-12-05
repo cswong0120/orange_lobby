@@ -23,7 +23,7 @@ export function LiveVoteWatch({ url, current }: { url: string; current: string |
       } catch { /* a dropped connection: try again next tick */ }
       busy = false;
     };
-    const id = setInterval(check, 3000);
+    const id = setInterval(check, 2000);
     document.addEventListener("visibilitychange", check);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", check); };
   }, [url, current, router]);
