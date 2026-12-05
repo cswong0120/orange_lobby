@@ -33,6 +33,8 @@ describe("routeEventPath (D425)", () => {
 
   it("passes what attendee pages call or link to", () => {
     expect(r("/api/play/abcdefghjkmn/state")).toEqual({ kind: "pass" });
+    expect(r("/api/prize/abcdefghjkmn/state")).toEqual({ kind: "pass" });
+    expect(r("/api/qualifier/abcdefghjkmn/start")).toEqual({ kind: "pass" });
     expect(r("/privacy")).toEqual({ kind: "pass" });
     expect(r("/privacy/ms")).toEqual({ kind: "pass" });
     expect(r("/portal-icons/agenda.svg")).toEqual({ kind: "pass" });

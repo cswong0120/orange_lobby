@@ -16,7 +16,8 @@ export function routeEventPath(pathname: string, slug: string): Route {
   // token gets that page's not-found, never that event's portal.
   if (first === "a") return second ? { kind: "rewrite", path: `/e/${slug}${pathname}` } : { kind: "main" };
   if (SECTIONS.has(first)) return { kind: "rewrite", path: `/e/${slug}${pathname}` };
-  if (first === "api" && second === "play") return { kind: "pass" };
+  // The attendee portal's own polls (games, prize signing D1070, Slime qualifier): a redirect to the main host fails the fetch.
+  if (first === "api" && ["play", "prize", "qualifier"].includes(second)) return { kind: "pass" };
   if (first === "privacy") return { kind: "pass" };
   if (STATIC_DIRS.has(first) || ROOT_FILE.test(pathname)) return { kind: "pass" };
   return { kind: "main" };
