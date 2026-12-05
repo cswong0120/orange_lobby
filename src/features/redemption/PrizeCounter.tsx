@@ -10,6 +10,7 @@ import { createWedgeReader } from "@/lib/wedge";
 import { t } from "@/features/language/client";
 import { counterStatusAction, pickPrizeAction, scanPrizeAction, searchPrizesAction, signAtCounterAction, type CounterResult, type PrizeHit } from "./counter-actions";
 import { SignDialog } from "./SignDialog";
+import { AwardGiver } from "./AwardGiver";
 import { SCAN_TTL_MS } from "./status";
 
 const NAME_KEY = "prize-counter-name";
@@ -183,6 +184,8 @@ export function PrizeCounter({ eventId, eventName, crewToken }: { eventId: strin
           </ul>
         )}
       </div>
+
+      <AwardGiver eventId={eventId} staffName={staffName} crewToken={crewToken} onDone={(r) => { setFresh(r.kind === "collected"); setResult(r); }} />
 
       <div aria-live="polite">
         {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking up…</p>}

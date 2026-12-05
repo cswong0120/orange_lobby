@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MARQUEE_DEFAULT } from "@/features/games/marquee";
 import {
   defaultConfig, parseConfig, hydrateGame, gameMediaUrls, gameSummary, isGameKind,
-  DRAW_FORMAT_LABELS, drawFormSchema, prizeUnits, MAX_CARDS,
+  DRAW_FORMAT_LABELS, drawFormSchema, prizeUnits, MAX_CARDS, isAwardConfig,
 } from "@/features/games/config";
 
 const row = (kind: string, config: unknown) => ({
@@ -21,7 +21,7 @@ describe("defaultConfig", () => {
   it("starts a draw with no checkpoint, no exclusions, no prizes and no card back", () => {
     expect(defaultConfig("draw")).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null, award: false,
     });
   });
 });
@@ -62,7 +62,7 @@ describe("hydrateGame", () => {
     const g = hydrateGame(row("draw", { checkpoint_id: "cp1", prizes: [{ name: "iPad", quantity: 1 }] }));
     expect(g?.config).toEqual({
       checkpoint_id: null, exclude_categories: [], prizes: [{ name: "iPad", quantity: 1, image: null }],
-      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null,
+      format: "slot", spin_s: 6, rounds: 4, card_back: null, card_face: null, marquee: MARQUEE_DEFAULT, background: THEME, led_background: null, award: false,
     });
   });
   it("keeps a draw's checkpoint id", () => {
@@ -176,5 +176,16 @@ describe("led_background (D1052)", () => {
     expect(parseConfig("survival", { led_background: url })).toMatchObject({ led_background: url });
     expect(parseConfig("draw", { led_background: url })).toMatchObject({ led_background: url });
     expect(parseConfig("draw", { led_background: 42 })).toMatchObject({ led_background: null });
+  });
+});
+
+describe("award lists (D1061)", () => {
+  it("reads award only when it is exactly true, as draw_spin does", () => {
+    expect(parseConfig("draw", { award: true })).toMatchObject({ award: true });
+    expect(parseConfig("draw", { award: "true" })).toMatchObject({ award: false });
+    expect(parseConfig("draw", {})).toMatchObject({ award: false });
+    expect(isAwardConfig({ award: true })).toBe(true);
+    expect(isAwardConfig({ award: "true" })).toBe(false);
+    expect(isAwardConfig(null)).toBe(false);
   });
 });

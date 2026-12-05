@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { serviceClient } from "@/lib/supabase/service";
-import { parseConfig } from "@/features/games";
+import { isAwardConfig, listGames, parseConfig } from "@/features/games";
 
 const BUCKET = "signatures";
 
@@ -43,9 +43,11 @@ function toPrize(r: Raw): PrizeRow | null {
 export const prizeFor = cache(async (eventId: string, attendeeId: string): Promise<PrizeRow | null> => {
   const { data, error } = await serviceClient().from("draw_winners").select(COLUMNS)
     .eq("event_id", eventId).eq("attendee_id", attendeeId).eq("void", false).not("prize_no", "is", null)
-    .order("drawn_at").limit(1).maybeSingle();
+    .order("drawn_at");
   if (error) throw error;
-  return data ? toPrize(data as unknown as Raw) : null;
+  // An award (D1061) is handed over at the counter, never shown on the phone, and never stands in for a draw win.
+  const win = (data as unknown as Raw[]).find((r) => !isAwardConfig(r.games?.config));
+  return win ? toPrize(win) : null;
 });
 
 export async function getPrize(eventId: string, winnerId: string): Promise<PrizeRow | null> {
@@ -104,7 +106,52 @@ export async function eventHasPrizes(eventId: string): Promise<boolean> {
   const { count, error } = await serviceClient().from("draw_winners").select("id", { count: "exact", head: true })
     .eq("event_id", eventId).eq("void", false).not("prize_no", "is", null);
   if (error) throw error;
-  return (count ?? 0) > 0;
+  return (count ?? 0) > 0 || (await awardLists(eventId)).length > 0;
+}
+
+/** An award prize as the counter offers it (D1061): which list, which prize, and how many are left to give. */
+export type AwardOption = { gameId: string; prizeNo: number; list: string; prize: string; image: string | null; left: number };
+
+async function awardLists(eventId: string) {
+  return (await listGames(eventId)).flatMap((g) => (g.kind === "draw" && g.config.award ? [g] : []));
+}
+
+/** Every award prize of the event, in list then prize order, with what is left to give (D1061). */
+export async function awardOptions(eventId: string): Promise<AwardOption[]> {
+  const lists = await awardLists(eventId);
+  if (lists.length === 0) return [];
+  const { data, error } = await serviceClient().from("draw_winners").select("game_id, prize_no")
+    .in("game_id", lists.map((g) => g.id)).eq("void", false);
+  if (error) throw error;
+  const given = (gameId: string, no: number) => (data ?? []).filter((w) => w.game_id === gameId && w.prize_no === no).length;
+  return lists.flatMap((g) => g.config.prizes.map((p, no) => ({
+    gameId: g.id, prizeNo: no, list: g.title, prize: p.name, image: p.image, left: Math.max(0, p.quantity - given(g.id, no)),
+  })));
+}
+
+/** Gives one unit of an award prize (D1061): the new row's id, or null when it is used up or refused. */
+export async function awardPrize(eventId: string, gameId: string, prizeNo: number, attendeeId: string): Promise<string | null> {
+  const { data, error } = await serviceClient().rpc("award_prize", { p_event_id: eventId, p_game_id: gameId, p_prize_no: prizeNo, p_attendee_id: attendeeId });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+/** An award that could not be signed for is taken back, so nothing half-given stays on record (D1061). */
+export async function removeAward(id: string): Promise<void> {
+  const { error } = await serviceClient().from("draw_winners").delete().eq("id", id).is("collected_at", null);
+  if (error) throw error;
+}
+
+/**
+ * Active attendees whose name contains `q`, for giving an award (D1061): anyone at the event, not only
+ * draw winners. At most 8, with their department (or email) to tell two of the same name apart.
+ */
+export async function findAttendees(eventId: string, q: string): Promise<{ id: string; name: string; detail: string }[]> {
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { data, error } = await serviceClient().from("attendees").select("id, name, email, extra")
+    .eq("event_id", eventId).is("cancelled_at", null).ilike("name", like).order("name").limit(8);
+  if (error) throw error;
+  return (data ?? []).map((a) => ({ id: a.id, name: a.name, detail: (a.extra as Record<string, string> | null)?.department || a.email || "" }));
 }
 
 /**

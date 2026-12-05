@@ -263,7 +263,8 @@ export async function hostState(event: Event, now: number): Promise<HostState> {
     ...display,
     version: stage.version,
     actions: allowedActions(stage.phase),
-    games: games.map((g) => ({ id: g.id, kind: g.kind, title: g.title, summary: gameSummary(g) })),
+    // An award list (D1061) is handed out at the prize counter, never put on stage.
+    games: games.filter((g) => !(g.kind === "draw" && g.config.award)).map((g) => ({ id: g.id, kind: g.kind, title: g.title, summary: gameSummary(g) })),
     fields: eventFields(event.registration_questions, event.attendee_fields).map((f) => ({ key: f.key, label: f.label })),
     grouping: run ? run.grouping : null,
     hostDraw,

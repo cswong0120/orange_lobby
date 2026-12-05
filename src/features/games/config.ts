@@ -85,6 +85,9 @@ export const drawConfigSchema = z.object({
   marquee: z.unknown().optional().transform(readMarquee),
   background: backgroundSchema,
   led_background: ledBackground,
+  // An award list (D1061): prizes handed out at the prize counter (Best Dressed), never drawn on
+  // stage and never counted as a win. Set by script; the editor keeps it (updateGameAction).
+  award: z.boolean().catch(false),
 });
 
 /**
@@ -95,6 +98,9 @@ export const drawConfigSchema = z.object({
 export const drawFormSchema = drawConfigSchema
   .extend({ checkpoint_id: z.uuid().nullable(), format: z.enum(DRAW_FORMATS) })
   .refine((c) => c.format !== "cards" || prizeUnits(c.prizes) <= MAX_CARDS, { path: ["cards"], message: "Too many cards." });
+
+/** Whether a stored draw config is an award list (D1061), read as draw_spin reads it. */
+export const isAwardConfig = (config: unknown) => !!config && typeof config === "object" && (config as { award?: unknown }).award === true;
 
 export type RaceConfig = z.infer<typeof raceConfigSchema>;
 export type Question = z.infer<typeof questionSchema>;

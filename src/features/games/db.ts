@@ -2,7 +2,7 @@ import "server-only";
 import { serviceClient } from "@/lib/supabase/service";
 import { selectAll } from "@/lib/db/select-all";
 import type { Attendee, Event } from "@/lib/types";
-import { defaultConfig, hydrateGame, type Game, type GameKind } from "./config";
+import { defaultConfig, hydrateGame, isAwardConfig, type Game, type GameKind } from "./config";
 import { hydrateStage, type StageRow, type StageWrite } from "./phase";
 import { parseGrouping, type Grouping, type TapRow } from "./race";
 import type { PlayerRow } from "./survival";
@@ -253,9 +253,11 @@ export async function listWinners(gameId: string): Promise<WinnerRow[]> {
     .select("*").eq("game_id", gameId).order("drawn_at").order("id").range(from, to));
 }
 
+/** The event's draw winners, awards left out (D1061): an award is not a win, so it never keeps anyone out of a draw. */
 export async function listEventWinners(eventId: string): Promise<WinnerRow[]> {
-  return selectAll<WinnerRow>((from, to) => serviceClient().from("draw_winners")
-    .select("*").eq("event_id", eventId).order("id").range(from, to));
+  const rows = await selectAll<WinnerRow & { games: { config: unknown } | null }>((from, to) => serviceClient().from("draw_winners")
+    .select("*, games(config)").eq("event_id", eventId).order("id").range(from, to));
+  return rows.filter((r) => !isAwardConfig(r.games?.config)).map(({ games, ...w }) => (void games, w));
 }
 
 /**

@@ -3,7 +3,7 @@ import { authorise } from "@/lib/scan-auth";
 import { extractToken } from "@/lib/scan";
 import { findByToken } from "@/lib/db/attendees";
 import { klDayTime } from "@/features/cancel";
-import { collect, findPrizes, getPrize, markScanned, prizeFor, type PrizeRow } from "./db";
+import { awardOptions, awardPrize, collect, findAttendees, findPrizes, getPrize, markScanned, prizeFor, removeAward, type AwardOption, type PrizeRow } from "./db";
 import { pngFromDataUrl } from "./status";
 
 export type CounterResult =
@@ -12,6 +12,7 @@ export type CounterResult =
   | { kind: "waiting" | "collected"; winnerId: string; name: string; prize: string; image: string | null; scannedAt?: string | null; collectedAt?: string; collectedBy?: string | null; signedOn?: string | null };
 
 const NAME_MAX = 80;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function staff(name: unknown): string | null {
   const n = typeof name === "string" ? name.trim() : "";
@@ -86,5 +87,43 @@ export async function signAtCounterAction(eventId: string, winnerId: string, nam
   if (!p.collected_at) await collect(p.id, by, "counter", png);
   // Re-read either way: a phone signature landing first is still a collection.
   const after = await getPrize(auth.ev.id, winnerId);
+  return after ? shown(after, name) : { kind: "error", message: "This prize is no longer on record." };
+}
+
+/** The award prizes the counter can give (D1061), with what is left of each. */
+export async function awardOptionsAction(eventId: string, crewToken?: string): Promise<AwardOption[]> {
+  const auth = await authorise(eventId, crewToken);
+  return "error" in auth ? [] : awardOptions(auth.ev.id);
+}
+
+export type PersonHit = { id: string; name: string; detail: string };
+
+/** Anyone at the event by name, for giving an award (D1061). Two letters at least. */
+export async function findAttendeesAction(eventId: string, q: string, crewToken?: string): Promise<PersonHit[]> {
+  const auth = await authorise(eventId, crewToken);
+  const term = typeof q === "string" ? q.trim().slice(0, 60) : "";
+  if ("error" in auth || term.length < 2) return [];
+  return findAttendees(auth.ev.id, term);
+}
+
+/**
+ * Gives an award and records the winner's signature in one go (D1061): the row is only written once they
+ * have signed, and taken back if the signature cannot be saved, so a cancelled award leaves nothing behind.
+ */
+export async function giveAwardAction(
+  eventId: string, gameId: string, prizeNo: number, attendeeId: string, name: string, staffName: string, dataUrl: string, crewToken?: string,
+): Promise<CounterResult> {
+  const auth = await authorise(eventId, crewToken);
+  if ("error" in auth) return { kind: "error", message: auth.error };
+  const by = staff(staffName);
+  const png = pngFromDataUrl(dataUrl);
+  if (!by || !png) return { kind: "error", message: "The signature didn't come through. Try again." };
+  if (!Number.isInteger(prizeNo) || !UUID.test(gameId) || !UUID.test(attendeeId)) return { kind: "error", message: "Pick the person and the prize again." };
+  const id = await awardPrize(auth.ev.id, gameId, prizeNo, attendeeId);
+  if (!id) return { kind: "error", message: "This prize has already been given, or the person is no longer on the list. Check the award list again." };
+  let ok = false;
+  try { ok = await collect(id, by, "counter", png); } finally { if (!ok) await removeAward(id); }
+  if (!ok) return { kind: "error", message: "The signature couldn't be saved. Try again." };
+  const after = await getPrize(auth.ev.id, id);
   return after ? shown(after, name) : { kind: "error", message: "This prize is no longer on record." };
 }

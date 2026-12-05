@@ -62,6 +62,7 @@ export async function openGameAction(token: string, expected: number, gameId: st
   if ("ok" in b) return b;
   const game = isId(gameId) ? await getGame(gameId, b.event.id) : null;
   if (!game) return fail("That game no longer exists.");
+  if (game.kind === "draw" && game.config.award) return fail("This is an award list. Awards are given at the prize counter.");
   if (game.kind === "survival" && game.config.questions.length === 0) return fail("This game has no questions yet. Add them in admin first.");
   if (game.kind === "draw" && !game.config.checkpoint_id) return fail("Pick a checkpoint for this draw in admin first.");
   if (game.kind === "draw" && game.config.prizes.length === 0) return fail("This draw has no prizes yet. Add them in admin first.");
