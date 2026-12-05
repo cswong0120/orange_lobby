@@ -163,7 +163,8 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
   const format = game.config.format;
   const spun = spinFacts(stage);
   const extra = drawExtra(stage);
-  const prizeNo = spun ? spun.prizeNo : format === "cards" ? null : nextPrize(prizeProgress(game.config.prizes, winners))?.prize_no ?? null;
+  const next = format === "cards" ? null : nextPrize(prizeProgress(game.config.prizes, winners));
+  const prizeNo = spun ? spun.prizeNo : next?.prize_no ?? null;
   const pool = await poolFor(event, game, prizeNo, extra.poolAt, stage.run_id);
   // While a spin or the mosaic's rounds run, the pool is the one the draw was made from, however
   // fresh the memo (see poolBeforeDraw). Only this spin's draw is added back. A card round's
@@ -210,7 +211,9 @@ async function drawView(event: Event, stage: StageRow, game: DrawGame): Promise<
         ? spun.winnerIds.map(winnerOnReel) : null,
     spinMs: extra.spinMs,
     quick: extra.quick,
-    batch: format === "cards" && stage.phase === "draw_ready" ? extra.batch : 1,
+    // A marquee slot draw waits with one machine per unit of the next prize (D1062): 10 Grab vouchers, 10 machines.
+    batch: format === "cards" && stage.phase === "draw_ready" ? extra.batch
+      : format === "slot" && stage.phase === "draw_ready" && game.config.marquee.on ? Math.max(1, next?.remaining ?? 1) : 1,
     respin: format === "cards" && stage.phase === "draw_spinning" && spun?.newIds.length === 1 ? extra.slot : null,
     wheel: format === "wheel" && (stage.phase === "draw_ready" || stage.phase === "draw_spinning") ? people(shown, tags) : null,
     mosaic: stage.phase === "draw_rounds" && spun && extra.round !== null && extra.rounds !== null

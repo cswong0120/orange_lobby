@@ -62,7 +62,7 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
   // reel turns through names.
   const waiting = isCards && s.phase === "draw_ready";
   const count = s.phase === "draw_spinning" || s.phase === "draw_card_landed" ? Math.max(1, d.targets?.length ?? 1)
-    : waiting ? Math.max(1, Math.min(d.batch, cardsLeft)) : kept.length > 0 ? kept.length : holding ? spin!.reels : 1;
+    : waiting ? Math.max(1, Math.min(d.batch, cardsLeft)) : kept.length > 0 ? kept.length : holding ? spin!.reels : Math.max(1, d.batch);
 
   const root = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
