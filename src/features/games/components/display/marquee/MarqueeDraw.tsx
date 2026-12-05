@@ -105,8 +105,9 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     box.style.maxWidth = `${cols * cabW + (cols - 1) * gap + 1}px`;
     box.style.setProperty("--win-h", `${winH}px`);
     // One big reel shows slices of the names above and below; a small one mostly its own name, so it reads.
-    box.style.setProperty("--face-h", `${winH / (single ? 2.1 : 1.45)}px`);
-    box.style.setProperty("--font", `${Math.max(14, Math.min(single ? 60 : 34, winH / (single ? 3.6 : 2.6), cabW / 11))}px`);
+    // D1069: names and departments ~15% bigger (user, 5 Dec), so the single reel's slice grows to hold both lines.
+    box.style.setProperty("--face-h", `${winH / (single ? 1.75 : 1.45)}px`);
+    box.style.setProperty("--font", `${Math.max(14, Math.min(single ? 70 : 39, winH / (single ? 3.1 : 2.25), cabW / 9.5))}px`);
     reels.current.forEach((reel) => reel.still());
     const names = waiting ? [{ name: "?" }] : shuffled(d.sample.map(labelOf));
     reels.current = live(wins.current).map((win, i) => {

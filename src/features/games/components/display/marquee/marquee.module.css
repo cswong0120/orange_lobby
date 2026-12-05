@@ -150,8 +150,8 @@
 }
 /* A name, and the host's chosen line under it (D1051); each shrinks to fit the reel by its length (--n). */
 .face > span, .face > small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.face > span { font-size: min(1em, 100cqw * 1.6 / var(--n, 1)); }
-.face > small { margin-top: 0.12em; font-size: min(0.46em, 100cqw * 1.7 / var(--n, 1)); font-weight: 600; opacity: 0.7; }
+.face > span { font-size: min(1em, 100cqw * 1.75 / var(--n, 1)); }
+.face > small { margin-top: 0.12em; font-size: min(0.52em, 100cqw * 1.85 / var(--n, 1)); font-weight: 600; opacity: 0.7; }
 /* A winner in black (D1064): gold was hard to read on the cream reel from the floor. */
 .hit { color: #000; }
 
