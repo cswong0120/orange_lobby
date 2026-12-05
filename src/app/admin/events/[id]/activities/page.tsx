@@ -3,6 +3,7 @@ import { requireEventAccess } from "@/lib/access";
 import { listActivities, listSessions, countBookingsBySession, listSubmissions, listBooths, listStampsForEvent, passportRollup, listRequests, isGroupForm, pendingCountByActivity, eligible, bookingRow, submissionRow, passportRow, polaroidRow, listSummary, removeWarning, ActivityList, SubmissionSetupFields, COVER_HINT, type ActivityListItem, NewActivityMenu, addActivityAction, addSubmissionActivityAction, toggleOpenAction, togglePinAction, addPassportActivityAction, deleteActivityAction, deleteSubmissionActivityAction, deletePassportActivityAction, addPolaroidActivityAction, deletePolaroidActivityAction, addTournamentActivityAction, deleteTournamentActivityAction, tournamentRow, TournamentSetupFields, uploadActivityImageAction } from "@/features/activities";
 import { isLocked, listSportsForActivities, listSuperTeamsFor, overCount, shortCount, sideRows, squadPeople, squadRows, tournamentSides } from "@/features/tournaments";
 import { countLiveByActivity, readPolaroidSettings } from "@/features/polaroid";
+import { LiveVoteCard } from "@/features/open-vote";
 import { activityKindsFor, eventFeatures, NotInEvent } from "@/features/catalogue";
 import { listAttendees, listCategories } from "@/lib/db/attendees";
 import { listGroups } from "@/lib/db/groups";
@@ -164,6 +165,8 @@ export default async function Activities({ params }: { params: Promise<{ id: str
           />
         }
       />
+
+      <LiveVoteCard ev={ev} activities={activities} submissions={submissions} />
 
       <Card className="overflow-hidden py-0">
         <CardContent className="px-0">

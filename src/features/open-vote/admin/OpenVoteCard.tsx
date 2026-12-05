@@ -61,7 +61,7 @@ export async function OpenVoteCard({ ev, activity, portalAnswers }: { ev: Event;
   );
 }
 
-function TallyTable({ label, total, rows }: { label: string; total: number; rows: { option: string; count: number }[] }) {
+export function TallyTable({ label, total, rows }: { label: string; total: number; rows: { option: string; count: number }[] }) {
   const top = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="flex flex-col gap-2">

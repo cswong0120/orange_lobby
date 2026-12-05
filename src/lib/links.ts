@@ -93,6 +93,11 @@ export function openVoteLink(addr: EventAddress, token: string) {
   return addr.domain ? `${hostUrl(addr.domain)}/vote/${token}` : `${appBaseUrl()}/e/${addr.slug}/vote/${token}`;
 }
 
+/** D1068: the event's one vote QR, showing whichever category the host put live. */
+export function liveVoteLink(addr: EventAddress) {
+  return addr.domain ? `${hostUrl(addr.domain)}/vote` : `${appBaseUrl()}/e/${addr.slug}/vote`;
+}
+
 /** The LED's polaroid wall (D484). Staff-facing like the display link, so always on the app's own address. */
 export function polaroidWallLink(base: string, token: string) {
   return `${trimSlash(base)}/wall/${token}`;

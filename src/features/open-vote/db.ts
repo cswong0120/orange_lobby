@@ -43,3 +43,22 @@ export async function openVoteAnswers(activityId: string): Promise<Record<string
   const rows = await selectAll<{ answers: Record<string, string> }>((from, to) => votes().select("answers").eq("activity_id", activityId).order("created_at").order("id").range(from, to));
   return rows.map((r) => r.answers);
 }
+
+/** D1068: the event's live vote, by slug: its id, its status and the activity live on its event link (null: none). */
+export async function liveVoteOf(slug: string): Promise<{ eventId: string; status: string; liveId: string | null } | null> {
+  const { data, error } = await serviceClient().from("events").select("id, status, live_vote_activity_id").eq("slug", slug).maybeSingle();
+  if (error) throw error;
+  return data ? { eventId: data.id, status: data.status, liveId: data.live_vote_activity_id ?? null } : null;
+}
+
+export async function liveVoteIdOfEvent(eventId: string): Promise<string | null> {
+  const { data, error } = await serviceClient().from("events").select("live_vote_activity_id").eq("id", eventId).maybeSingle();
+  if (error) throw error;
+  return data?.live_vote_activity_id ?? null;
+}
+
+/** D1068: puts one vote live on the event link, or none. One column, so the last one live is the only one. */
+export async function setLiveVote(eventId: string, activityId: string | null): Promise<void> {
+  const { error } = await serviceClient().from("events").update({ live_vote_activity_id: activityId }).eq("id", eventId);
+  if (error) throw error;
+}

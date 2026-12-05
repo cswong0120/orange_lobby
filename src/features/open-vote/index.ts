@@ -5,3 +5,4 @@ export * from "./context";
 export * from "./actions";
 export * from "./admin/actions";
 export { OpenVoteCard } from "./admin/OpenVoteCard";
+export { LiveVoteCard } from "./admin/LiveVoteCard";

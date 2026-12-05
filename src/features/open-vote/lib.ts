@@ -35,3 +35,8 @@ export function tally(questions: RegistrationQuestion[], answers: Record<string,
     return { key: q.key, label: q.label, total, rows };
   });
 }
+
+/** D1068: whether an activity can go live on the event's vote link: a choice question and nothing that blocks an open vote. */
+export function canGoLive(questions: RegistrationQuestion[]): boolean {
+  return questions.some((q) => q.type === "select") && openVoteBlocker(questions) === null;
+}

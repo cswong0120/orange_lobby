@@ -2,9 +2,9 @@ import "server-only";
 import { getEventBySlug } from "@/lib/db/events";
 import { isValidToken } from "@/lib/tokens";
 import type { Activity, Event } from "@/lib/types";
-import { hasVoted, voteActivityByToken } from "./db";
+import { getVoteActivity, hasVoted, liveVoteOf, voteActivityByToken } from "./db";
 import { readVoterKey } from "./identity";
-import { openVoteBlocker } from "./lib";
+import { canGoLive, openVoteBlocker } from "./lib";
 
 /** The event and vote a link names, or null: a bad token, another event's, or a draft event. */
 export async function lookupVote(slug: string, token: string): Promise<{ event: Event; activity: Activity } | null> {
@@ -36,4 +36,31 @@ export async function votePage(slug: string, token: string): Promise<VotePage> {
   const closed = voteClosed(found.activity);
   if (closed) return { kind: "closed", ...found, reason: closed };
   return { kind: "open", ...found };
+}
+
+export type LiveVotePage =
+  | { kind: "missing" }
+  | { kind: "idle"; event: Event }
+  | { kind: "voted" | "open"; event: Event; activity: Activity };
+
+/**
+ * D1068: what the event's vote link shows: the live category's form, "your vote is in", or
+ * "voting opens soon" when the host has nothing live. The live pointer is its only gate; the
+ * activity's own Open switch is for attendees' own pages.
+ */
+export async function liveVotePage(slug: string): Promise<LiveVotePage> {
+  const event = await getEventBySlug(slug);
+  if (!event || event.status === "draft") return { kind: "missing" };
+  const live = await liveVoteActivity(slug);
+  if (!live) return { kind: "idle", event };
+  const key = await readVoterKey();
+  return { kind: key && await hasVoted(live.id, key) ? "voted" : "open", event, activity: live };
+}
+
+/** The activity live on an event's vote link, or null: none live, or one that can no longer take votes. */
+export async function liveVoteActivity(slug: string): Promise<Activity | null> {
+  const live = await liveVoteOf(slug);
+  if (!live?.liveId || live.status === "draft") return null;
+  const activity = await getVoteActivity(live.liveId, live.eventId);
+  return activity && canGoLive(activity.questions) ? activity : null;
 }
