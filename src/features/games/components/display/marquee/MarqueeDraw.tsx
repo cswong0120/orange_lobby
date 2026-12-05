@@ -202,6 +202,9 @@ export function MarqueeDraw({ state, offset, synth }: { state: DisplayState; off
     ambient.current?.pull(null);
     ambient.current?.energy(0.35, 2);
     gsap.to([veil.current, spot.current], { opacity: 0, duration: 1.2, overwrite: true });
+    // The last winners leave the reels and they turn through names again (D1064), even when the next prize has as
+    // many machines and the layout effect would not rebuild them.
+    if (machine) build();
   });
 
   // Each new stage step.

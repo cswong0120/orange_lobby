@@ -153,8 +153,8 @@
 .face > span, .face > small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .face > span { font-size: min(1em, 100cqw * 1.6 / var(--n, 1)); }
 .face > small { margin-top: 0.12em; font-size: min(0.46em, 100cqw * 1.7 / var(--n, 1)); font-weight: 600; opacity: 0.7; }
-/* A winner in gold, deep enough to read on the cream reel. */
-.hit { color: #a8790a; }
+/* A winner in black (D1064): gold was hard to read on the cream reel from the floor. */
+.hit { color: #000; }
 
 .lever { position: absolute; left: calc(100% - 2px); top: 50%; width: 4em; height: 12.5em; margin-top: -11.25em; perspective: 500px; }
 .hub { position: absolute; left: 0; bottom: 0; width: 2.75em; height: 2.5em; border-radius: 0 0.75em 0.75em 0; background: linear-gradient(var(--metal-a), var(--metal-b) 55%, var(--metal-c)); box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.4); }
