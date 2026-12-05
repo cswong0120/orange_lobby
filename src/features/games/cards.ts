@@ -58,8 +58,8 @@ export function cardsView(deck: number[], winners: WinnerRow[], runId: string, p
   });
 }
 
-/** How many a card round draws with "Draw … at once" (D1055): they come up together and pick one by one. */
-export const CARD_BATCH = 5;
+/** How many a card round draws with "Draw … at once" (D1055; 6 since D1060 for UOB IH2): they come up together and pick one by one. */
+export const CARD_BATCH = 6;
 
 /**
  * A card round's people drawn this run who have not picked a card yet, in the order drawn (listWinners' order):
